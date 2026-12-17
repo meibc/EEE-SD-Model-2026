@@ -1,4 +1,4 @@
-"""Hierarchical Bayesian calibration of the epidemiological model, and its bundle.
+"""Hierarchical Bayesian calibration of the HIV incidence model, and its bundle.
 
 For every state with AMIS and CDC data, fits
 

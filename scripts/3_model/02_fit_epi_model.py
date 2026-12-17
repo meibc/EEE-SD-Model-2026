@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fit the hierarchical Bayesian epidemiological model and write its bundle.
+"""Fit the hierarchical Bayesian HIV incidence model and write its bundle.
 
 Calibrates incidence and diagnosis parameters for every state to CDC MSM
 estimated incidence and diagnoses, using the AMIS PrEP, risk and testing

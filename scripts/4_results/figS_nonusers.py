@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Supplement: who remains without PrEP as it expands (supplementary figure; Fig. 5 until 2026-11-28).
+"""Supplement: who remains without PrEP as it expands (supplementary figure).
 
 With PrEP use among men with AHS a fraction r of that among men without (r < 1), men reporting AHS make up a
 growing share of the men still not using PrEP as PrEP expands:
     Pr(AHS | no PrEP) = A (1 - r P0) / (1 - P),   P = P0 (1 - A (1 - r))      (models/dynamic/mixture.py)
 With r held constant the widening follows from the mixture; what the projection adds is its size. The observed
-national AMIS cycles (scripts/2_evidence/05) show whether it has been widening: reported in paper_numbers, not
+national AMIS cycles (scripts/2_evidence/04) show whether it has been widening: reported in paper_numbers, not
 plotted.
 
 Fig. S   Primary states combined (MSM-weighted, per draw, each draw's own r): AHS among all men and among PrEP

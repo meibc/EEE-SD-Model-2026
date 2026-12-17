@@ -1,3 +1,4 @@
+"""Measure-level interventions applied during the projection (pipeline/projection.py), and their timing."""
 import numpy as np
 from config.interventions import INTERVENTION_CODEBOOK
 from core.transforms import PROB_EPS, logit
@@ -24,18 +25,18 @@ class MeasureIntervention:
 
     Effects:
       probability_relative_to_last_observed  move toward (1 + delta) x the measure's last observed (2024)
-                                             level and hold there, never above the baseline path
-      probability_gap_to_benchmark           close the fraction -delta of the gap between the current
-                                             probability and the benchmark
+                                             level and hold there, never above the baseline path (the
+                                             paper's scenarios)
+      probability_relative_to_baseline       move toward (1 + delta) x the measure's own baseline path
+                                             (used by the exploratory dashboard's scenarios, scripts/6_dashboard)
     """
 
-    def __init__(self, var_idx, start_t, end_t, delta, effect, benchmark=None):
+    def __init__(self, var_idx, start_t, end_t, delta, effect):
         self.var_idx = var_idx
         self.start_t = start_t
         self.end_t = end_t
         self.delta = float(delta)
         self.effect = effect
-        self.benchmark = benchmark
         # Probabilities at the last observed period (set by the caller for
         # "probability_relative_to_last_observed").
         self.anchor_p = None
@@ -61,13 +62,6 @@ class MeasureIntervention:
                 raise ValueError("probability_relative_to_baseline requires baseline_p")
             p_target = float(baseline_p[self.var_idx]) * max(0.0, 1.0 + self.delta)
             p_new = np.clip((1 - scale) * float(p_current) + scale * p_target, PROB_EPS, 1 - PROB_EPS)
-        elif self.effect == "probability_gap_to_benchmark":
-            if self.benchmark is None:
-                raise ValueError("probability_gap_to_benchmark requires benchmark")
-            benchmark = float(np.clip(self.benchmark, PROB_EPS, 1 - PROB_EPS))
-            gap = max(float(p_current) - benchmark, 0.0)
-            closure = np.clip(-self.delta * scale, 0.0, 1.0)
-            p_new = np.clip(float(p_current) - closure * gap, PROB_EPS, 1 - PROB_EPS)
         else:
             raise ValueError(f"Unknown state intervention effect: {self.effect}")
 
@@ -75,7 +69,7 @@ class MeasureIntervention:
         return X_new
 
 
-def build_measure_interventions(unit, dynamic_years, v_names, codes, duration_steps=3):
+def build_measure_interventions(unit, dynamic_years, v_names, codes, duration_steps=1):
     """Interventions for the given codes, starting after the unit's last observed period."""
     start_t, end_t = intervention_window(unit, dynamic_years, duration_steps)
     if start_t >= len(dynamic_years):
@@ -86,6 +80,5 @@ def build_measure_interventions(unit, dynamic_years, v_names, codes, duration_st
         if spec is None or spec["var"] not in v_names:
             continue
         interventions.append(MeasureIntervention(var_idx=v_names.index(spec["var"]), start_t=start_t, end_t=end_t,
-                                               delta=spec["delta"], effect=spec["effect"],
-                                               benchmark=spec.get("benchmark")))
+                                               delta=spec["delta"], effect=spec["effect"]))
     return interventions

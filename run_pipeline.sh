@@ -3,15 +3,15 @@
 #
 #   ./run_pipeline.sh                   model + results (default: the R outputs are current)
 #   ./run_pipeline.sh data evidence model results demographic
-#   EPI_FIT=1 ./run_pipeline.sh model   also refit the epidemic model (about 5 minutes). Without it the stored
+#   EPI_FIT=1 ./run_pipeline.sh model   also refit the HIV incidence model (about 5 minutes). Without it the stored
 #                                       posterior in results/02_inputs/epi_fit is reused, unless the data
-#                                       stage runs: new survey inputs always refit the epidemic model.
+#                                       stage runs: new survey inputs always refit the HIV incidence model.
 #
 # Stages (scripts/<stage>/, numbered in run order):
 #   data         R: AMIS file, CDC stocks, state weights and bootstrap (wording-adjusted and unadjusted),
 #                precision screen, reported constants, national weights   needs inputs/restricted/ (AMIS)
-#   evidence     R: AHS-PrEP evidence, 2022 wording items, climate associations, PrEP diffusion inputs (ceilings, growth prior),
-#                AHS among PrEP non-users by cycle
+#   evidence     R: AHS-PrEP prevalence ratio, 2022 wording items, PrEP diffusion inputs (ceilings, growth prior),
+#                AHS among PrEP non-users by cycle, associations of the three stigma measures with PrEP use
 #   model        Python: model-input files, dynamic-model fits (in parallel), bundles, scenario runs (in parallel)
 #   results      Python: paper figures and tables, and every number quoted in the text (results/paper/)
 #   demographic  R + Python: demographic-group trajectories (results/08_demographic/; figure in results/paper/supplement/)
@@ -81,9 +81,9 @@ if has evidence; then
   step "evidence"
   Rscript scripts/2_evidence/01_ahs_prep_evidence.R > "$LOG/evidence_01_ahs_prep.log" 2>&1
   Rscript scripts/2_evidence/02_wording_items.R > "$LOG/evidence_02_wording.log" 2>&1
-  Rscript scripts/2_evidence/03_climate_associations.R > "$LOG/evidence_03_climate.log" 2>&1
-  Rscript scripts/2_evidence/04_prep_diffusion.R > "$LOG/evidence_04_prep_diffusion.log" 2>&1
-  Rscript scripts/2_evidence/05_ahs_among_nonusers.R > "$LOG/evidence_05_nonusers.log" 2>&1
+  Rscript scripts/2_evidence/03_prep_diffusion.R > "$LOG/evidence_03_prep_diffusion.log" 2>&1
+  Rscript scripts/2_evidence/04_ahs_among_nonusers.R > "$LOG/evidence_04_nonusers.log" 2>&1
+  Rscript scripts/2_evidence/05_stigma_types_prep.R > "$LOG/evidence_05_stigma_types.log" 2>&1
 fi
 
 if has model; then
@@ -96,13 +96,13 @@ if has model; then
 
   if has data && [ "${EPI_FIT:-0}" != 1 ]; then
     EPI_FIT=1
-    step "model: epidemic fit runs because the data stage changed its survey inputs"
+    step "model: HIV incidence model fit runs because the data stage changed its survey inputs"
   fi
   if [ "${EPI_FIT:-0}" = 1 ]; then
-    step "model: epidemic fit (about 5 minutes)"
+    step "model: HIV incidence model fit (about 5 minutes)"
     $PY scripts/3_model/02_fit_epi_model.py > "$LOG/model_02_epi_fit.log" 2>&1
   else
-    step "model: epidemic fit skipped (stored posterior reused; EPI_FIT=1 to refit)"
+    step "model: HIV incidence model fit skipped (stored posterior reused; EPI_FIT=1 to refit)"
   fi
 
   step "model: dynamic-model fits, all specifications in parallel (about 2 hours)"
@@ -134,9 +134,9 @@ EOF2
     >> "$LOG/model_04_bundle.log" 2>&1
 
   step "model: scenario runs in parallel"
-  # Report years, samples and seed come from config/projection.py and the script's defaults.
+  # Report years, samples, seed and timing (full strength in 2028) come from config/projection.py.
   RUN="$PY scripts/3_model/05_run_scenarios.py --save-draw-level-endpoints ${SCENARIO_SAMPLES:+--n-samples $SCENARIO_SAMPLES}"
-  SCEN="--scenario halve_ahs --scenario resilient_services --scenario prep_stall --scenario ahs_no_worsening --scenario worsening_climate --intervention-duration-steps 1"
+  SCEN="--scenario halve_ahs --scenario resilient_services --scenario ahs_no_worsening"
   {
     for s in $PRIMARY_SPECS; do
       echo "scen_$s|$RUN $SCEN --standardized-input-path $PRIMARY/bundles/$s.npz --output-dir results/04_scenarios/primary/$s"
@@ -145,11 +145,11 @@ EOF2
       echo "scen_$s|$RUN $SCEN --standardized-input-path $SENS/bundles/$s.npz --output-dir $SENS/scenarios/$s"
     done
     for s in $SENS_NEG_SPECS; do
-      echo "scen_$s|$RUN --scenario halve_ahs --scenario resilient_services --intervention-duration-steps 1 --standardized-input-path $SENS/bundles/$s.npz --output-dir $SENS/scenarios/$s"
+      echo "scen_$s|$RUN --scenario halve_ahs --scenario resilient_services --standardized-input-path $SENS/bundles/$s.npz --output-dir $SENS/scenarios/$s"
     done
     DOSE=$($PY -c "from config.interventions import DOSE_SCENARIOS; print(' '.join('--scenario ' + s for s in DOSE_SCENARIOS))")
     for s in $DOSE_SPECS; do
-      echo "dose_$s|$RUN $DOSE --intervention-duration-steps 1 --standardized-input-path $PRIMARY/bundles/$s.npz --output-dir results/04_scenarios/dose_response/$s"
+      echo "dose_$s|$RUN $DOSE --standardized-input-path $PRIMARY/bundles/$s.npz --output-dir results/04_scenarios/dose_response/$s"
     done
   } | run_parallel
 fi

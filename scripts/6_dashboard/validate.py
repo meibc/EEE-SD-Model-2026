@@ -24,13 +24,17 @@ from core.years import build_model_years  # noqa: E402
 from pipeline.projection import ProjectionRunner  # noqa: E402
 
 INTERVENTION_CODEBOOK["_eliminate_ahs"] = {"var": "stigma_ahs", "delta": -1.0, "effect": "probability_relative_to_last_observed"}
+# Dashboard-only scenarios, not in the paper's codebook (config/interventions.py)
+INTERVENTION_CODEBOOK["_raise_gss"] = {"var": "stigma_gss", "delta": 0.6, "effect": "probability_relative_to_baseline"}
+INTERVENTION_CODEBOOK["_raise_family"] = {"var": "stigma_family", "delta": 0.25, "effect": "probability_relative_to_baseline"}
+INTERVENTION_CODEBOOK["_hold_prep"] = {"var": "prep_used", "delta": 0.0, "effect": "probability_relative_to_last_observed"}
 SCENARIOS = {   # dashboard scenario -> Python runner settings
     "reduce50_2028": ({"type": "reduce_ahs", "ahsReduction": 0.5, "steps": 1}, dict(intervention_codes=["halve_ahs_from_2024"], intervention_duration_steps=1)),
     "eliminate_2026": ({"type": "reduce_ahs", "ahsReduction": 1.0, "steps": 0}, dict(intervention_codes=["_eliminate_ahs"], intervention_duration_steps=0)),
     "resilient50_2028": ({"type": "resilient_services", "gapClosed": 0.5, "steps": 1}, dict(intervention_codes=[], intervention_duration_steps=1, ratio_gap_closed=0.5)),
     "prevent_2028": ({"type": "prevent_worsening", "steps": 1}, dict(intervention_codes=["hold_ahs_at_2024"], intervention_duration_steps=1)),
-    "worsening_2026": ({"type": "worsening_climate", "steps": 0}, dict(intervention_codes=["raise_gss_climate", "raise_family_climate"], intervention_duration_steps=0)),
-    "stall_2032": ({"type": "prep_stall", "steps": 3}, dict(intervention_codes=["hold_prep_at_2024"], intervention_duration_steps=3)),
+    "worsening_2026": ({"type": "worsening_climate", "steps": 0}, dict(intervention_codes=["_raise_gss", "_raise_family"], intervention_duration_steps=0)),
+    "stall_2032": ({"type": "prep_stall", "steps": 3}, dict(intervention_codes=["_hold_prep"], intervention_duration_steps=3)),
 }
 STATES, DRAWS = ["CA", "AL", "NY"], [0, 1, 2]
 FEEDBACK = list(FITS)

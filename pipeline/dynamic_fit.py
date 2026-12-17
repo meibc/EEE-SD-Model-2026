@@ -12,15 +12,14 @@ The model's PrEP structure (``model_structure``; models/dynamic/mixture.py):
   - AHS enters PrEP through the respondent-level mixture P = P0 (1 - A (1 - r)). Each draw takes each unit's
     access-adjusted AHS-PrEP prevalence ratio r (scripts/2_evidence/01) from the pooled estimate and its posterior
     SE (log scale). r is a total effect (it includes the routes through disclosure and testing).
-  - The PrEP row of the state is P0 / ceiling (each unit's willingness ceiling, scripts/2_evidence/04) and follows
+  - The PrEP row of the state is P0 / ceiling (each unit's willingness ceiling, scripts/2_evidence/03) and follows
     logistic diffusion: persistence held at 1, no inputs, so logit(P0 / ceiling) moves by the unit's PrEP drift
     (growth rate) each step; the growth-rate prior mean is the random-effects mean of the observed state slopes.
   - PrEP -> AHS is the held feedback b, acting on population PrEP outside J: a known input to AHS in the fit
-    (feedback_offsets), applied each year in the projection (pipeline/projection.py).
+    (feedback_offsets), applied at each two-year step in the projection (pipeline/projection.py).
   - The pathways from PrEP in J (to HIV testing and condomless sex) act on population PrEP P, not on the PrEP
     coordinate P0 / ceiling, so a change in AHS or r reaches them through P (models/dynamic/mixture.step_input; in
-    the fit through prep_shift). prep_pathways "model" (config/specifications.py) restores v3, where they acted on
-    the PrEP coordinate.
+    the fit through prep_shift).
 
 Model specifications (config/specifications.py) set b and, for the sensitivity analyses, change one component.
 """
@@ -45,8 +44,8 @@ from models.dynamic.mixture import feedback_input, prep_without_ahs
 INPUTS_DIR = Path(__file__).resolve().parents[1] / "results/02_inputs"
 EVIDENCE_PATH = INPUTS_DIR / "ahs_prep_evidence.csv"                       # scripts/2_evidence/01
 EVIDENCE_ALL_YEARS_PATH = INPUTS_DIR / "ahs_prep_evidence_all_years.csv"   # scripts/2_evidence/01
-PREP_CEILING_PATH = INPUTS_DIR / "prep_ceiling.csv"                        # scripts/2_evidence/04
-PREP_GROWTH_PATH = INPUTS_DIR / "prep_growth.csv"                          # scripts/2_evidence/04
+PREP_CEILING_PATH = INPUTS_DIR / "prep_ceiling.csv"                        # scripts/2_evidence/03
+PREP_GROWTH_PATH = INPUTS_DIR / "prep_growth.csv"                          # scripts/2_evidence/03
 LOSS_COMPONENTS = ("LX", "LJ", "L_prior_J", "L_prior_c", "L_stab")
 
 
@@ -61,7 +60,7 @@ class Specification:
     fit: FitSettings
     feedback: float
     evidence_path: Path
-    prep_pathways_population: bool = False
+    prep_pathways_population: bool = True     # pathways from PrEP in J act on population PrEP (always, in this model)
 
 
 def model_structure(config: DynamicConfig, v_names: list[str]) -> tuple[np.ndarray, np.ndarray]:
@@ -108,8 +107,7 @@ def specification(name: str, config: DynamicConfig, v_names: list[str]) -> Speci
     fit = FitSettings(opt=opt, shrink=shrink, sign=sign, prior_mean=prior_mean, prior_tau=prior_tau,
                       drift_enabled=drift_enabled, drift_mean=drift_mean, drift_tau=drift_tau, fixed=fixed)
     return Specification(name=name, fit=fit, feedback=float(change["feedback"]),
-                         evidence_path=EVIDENCE_ALL_YEARS_PATH if change.get("evidence") == "all_years" else EVIDENCE_PATH,
-                         prep_pathways_population=change.get("prep_pathways", "population") == "population")
+                         evidence_path=EVIDENCE_ALL_YEARS_PATH if change.get("evidence") == "all_years" else EVIDENCE_PATH)
 
 
 def prevalence_ratios(units, draw_indices: np.ndarray, evidence_path: Path = EVIDENCE_PATH) -> np.ndarray:
@@ -129,7 +127,7 @@ def prevalence_ratios(units, draw_indices: np.ndarray, evidence_path: Path = EVI
 
 
 def prep_ceilings(unit_ids: list[str]) -> np.ndarray:
-    """Each unit's PrEP ceiling (states shrunk toward the pooled value; scripts/2_evidence/04)."""
+    """Each unit's PrEP ceiling (states shrunk toward the pooled value; scripts/2_evidence/03)."""
     table = pd.read_csv(PREP_CEILING_PATH).set_index("unit_id")["ceiling"]
     missing = sorted(set(unit_ids) - set(table.index))
     if missing:

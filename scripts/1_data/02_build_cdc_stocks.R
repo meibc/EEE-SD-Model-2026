@@ -1,8 +1,4 @@
-# State-year CDC surveillance and PrEP stocks for MSM (formerly `EEE Stocks 7.csv`).
-#
-# Replaces three notebooks in EEE/EEE Feb 2025: `EEE CDC Clean.ipynb` (AtlasPlus download -> CDC Data
-# Raw), `AIDSVU PrEP Cleaning/PrEP Cleaning.ipynb` (AIDSVu state PrEP files -> PrEP Data) and
-# `EEE Stocks Final 2026 - Stocks 7.ipynb`. Ported from Python (2026-10-27; retained indicators identical).
+# State-year CDC surveillance and PrEP stocks for MSM, the inputs of the HIV incidence model.
 #
 # Inputs (inputs/cdc_raw/, public): AtlasPlus state HIV indicators, the original AIDSVu state PrEP
 # workbooks for 2017-2023, and state MSM population estimates (inputs/msm_state_population.csv).

@@ -1,5 +1,5 @@
-# Inputs for the PrEP diffusion model (config/specifications.py, prep_ceiling "unit" and prep_diffusion): each
-# unit's PrEP ceiling and the prior for the growth rate of PrEP toward it.
+# Inputs for the PrEP diffusion (pipeline/dynamic_fit.py): each unit's PrEP ceiling and the regularization center
+# for the growth rate of PrEP toward it.
 #
 # 1. Ceiling: the share of men without anticipated healthcare stigma (AHS) who use PrEP or would be willing to.
 # Ceiling = users + (1 - users) x willing non-users, among respondents without AHS, AMIS 2022-2024, state
@@ -23,7 +23,7 @@
 #          effective n and shrinkage weight); results/02_inputs/prep_growth.csv (state slopes and, in the row
 #          "prior", the prior mean and SD). Aggregates only.
 #
-# Run from the repository root: Rscript scripts/2_evidence/04_prep_diffusion.R
+# Run from the repository root: Rscript scripts/2_evidence/03_prep_diffusion.R
 
 suppressPackageStartupMessages({
   library(haven)

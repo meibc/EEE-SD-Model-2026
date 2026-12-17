@@ -1,23 +1,21 @@
-# Data-derived model constants reported in the supplement (Table S4), from the weighted state-period
-# estimates of the primary precision-screen states over the four model periods.
+# Data-derived model constants, from the weighted state-period estimates of the primary precision-screen
+# states over the four model periods.
 #
-# - Reference probabilities (S2.2): for each measure, the 5th percentile of the weighted state-period
-#   point estimates. Under state anchoring they no longer centre the dynamics (each state is centred at
-#   its own mean); they set the AHS benchmark and convert the AHS-PrEP prevalence ratio to the model's
-#   logit scale.
-# - PrEP drift regularization target (S2.3): unweighted mean of the three two-year changes in logit PrEP.
-# - PrEP persistence target (S2.4): pooled AR(1) slope of logit PrEP, x[t+1] = a + phi * x[t] (the slope
-#   does not depend on centring). The intercept a is not reported: its value depends on the centring
-#   constant, so it has no stable meaning; PrEP growth is the drift target above.
-# - Within-state PrEP persistence: the same AR(1) on each state's departures from its own mean, the scale
-#   of the state-anchored model. Reported for comparison, not used: with three transitions per state it is
-#   biased downward.
+# - Reference probabilities: for each measure, the 5th percentile of the weighted state-period point
+#   estimates. The fit centres each state at its own mean logit (state anchoring), so these do not centre
+#   the dynamics; they are stored in the research bundle, whose layout the dashboard reads.
+# - Observed PrEP growth: unweighted mean of the three two-year changes in logit PrEP, and the pooled AR(1)
+#   slope of logit PrEP, x[t+1] = a + phi * x[t], overall and within states. Descriptive only: in the model,
+#   PrEP among men without AHS follows logistic diffusion (persistence held at 1), with its growth-rate
+#   regularization center from scripts/2_evidence/03.
 #
 # Inputs: results/01_weights/state_model_inputs.xlsx (sheet "trends"; scripts/1_data/03),
 #         results/02_inputs/state_screen/primary_states.csv (scripts/1_data/05)
 # Output: results/02_inputs/reported_constants.csv
 # With --write-config, also writes the references, the drift target (3 decimals) and the persistence target
-# (phi rounded to the nearest 0.05) to config/dynamic_variables.csv and config/dynamic_persistence_priors.csv.
+# (phi rounded to the nearest 0.05) to config/dynamic_variables.csv.
+# The PrEP values are not used by the fit, which holds PrEP persistence at 1 and takes the growth-rate center
+# from scripts/2_evidence/03.
 #
 # Run from the repository root after scripts/1_data/01-05 and before fitting:
 #   Rscript scripts/1_data/06_reported_constants.R [--write-config]
@@ -30,7 +28,6 @@ suppressPackageStartupMessages({
 workbook <- "results/01_weights/state_model_inputs.xlsx"
 primary_states_path <- "results/02_inputs/state_screen/primary_states.csv"
 variable_config_path <- "config/dynamic_variables.csv"
-diagonal_config_path <- "config/dynamic_persistence_priors.csv"
 output_path <- "results/02_inputs/reported_constants.csv"
 write_config <- "--write-config" %in% commandArgs(trailingOnly = TRUE)
 years <- c(2018, 2020, 2022, 2024)
@@ -116,12 +113,9 @@ if (write_config) {
   persistence_target <- round(pooled["x_t", "Estimate"] * 20) / 20
   variable_config %>%
     mutate(reference_prob = unname(references[variable]),
-           reference_note = sprintf("Fifth percentile of weighted point estimates across the %d primary states and four periods.", n_states),
-           drift_prior_mean = if_else(variable == "prep_used", round(drift_target, 3), drift_prior_mean)) %>%
+           drift_prior_mean = if_else(variable == "prep_used", round(drift_target, 3), drift_prior_mean),
+           persistence_prior_mean = if_else(variable == "prep_used", persistence_target, persistence_prior_mean)) %>%
     write_csv(variable_config_path, na = "")
-  read_csv(diagonal_config_path, show_col_types = FALSE) %>%
-    mutate(prior_mean = if_else(variable == "prep_used", persistence_target, prior_mean)) %>%
-    write_csv(diagonal_config_path, na = "")
   message(sprintf("Wrote references, PrEP drift target %.3f and persistence target %.2f to config/",
                   round(drift_target, 3), persistence_target))
 }

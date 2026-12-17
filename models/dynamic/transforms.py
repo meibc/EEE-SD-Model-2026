@@ -1,3 +1,4 @@
+"""Probabilities <-> centred logits for the dynamic (prevention-system) model."""
 import numpy as np
 from core.transforms import LOGIT_EPS, inverse_logit, logit
 

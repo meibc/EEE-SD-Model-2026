@@ -1,7 +1,7 @@
-"""Monte Carlo projection: fitted dynamic model -> epidemic model, with interventions.
+"""Monte Carlo projection: fitted dynamic model -> HIV incidence model, with interventions.
 
 The model (``project``): the fit is the mixture model (pipeline/dynamic_fit.py), whose PrEP row is P0 / ceiling
-(P0: PrEP among men without AHS). Each year after 2024
+(P0: PrEP among men without AHS). At each two-year step after 2024
 
     X[t]       = J X[t-1] + u                                         (centred logits)
                  (prep_pathways "population": the pathways from PrEP act on logit P[t-1], not on the P0 coordinate)
@@ -12,9 +12,9 @@ with population PrEP P = ceiling x P0-share x (1 - AHS x (1 - r)) (``population_
 run without interventions.
 
 Monte Carlo (``ProjectionRunner``): each sample pairs one dynamic-model draw (transition matrix, drift, observed
-inputs) with one epidemic-model posterior draw. Draws are taken without replacement when there are enough of
+inputs) with one HIV incidence model posterior draw. Draws are taken without replacement when there are enough of
 them, and the random stream depends only on the seed: sample k uses the same dynamic-model draw (bootstrap
-replicate) and the same epidemic posterior draw in every state, so sums over states within a sample are joint
+replicate) and the same HIV incidence model posterior draw in every state, so sums over states within a sample are joint
 realizations and pooled intervals carry uncertainty shared across states. Baseline and scenario runs with the
 same seed use the same pairs, so their contrasts are paired.
 """
@@ -89,7 +89,7 @@ def project(d: DrawInputs, interventions=(), baseline: np.ndarray | None = None)
 
 @dataclass
 class ProjectionSample:
-    """One paired dynamic-model and epidemic-model Monte Carlo sample."""
+    """One paired dynamic-model and HIV incidence model Monte Carlo sample."""
     dynamic_idx: int
     epi_idx: int
     dynamic_trajectory: np.ndarray
@@ -129,7 +129,7 @@ class ProjectionOutput:
 # =============================================================================
 
 class ProjectionRunner:
-    """Monte Carlo projection: each sample pairs a dynamic-model draw with an epidemic-model posterior draw.
+    """Monte Carlo projection: each sample pairs a dynamic-model draw with an HIV incidence model posterior draw.
 
     intervention_codes       config/interventions.py; ramped in over intervention_duration_steps two-year steps
     ratio_gap_closed         fraction of the PrEP gap for men with AHS (1 - r) closed, on the same ramp
@@ -150,7 +150,7 @@ class ProjectionRunner:
         zero_projection_edges: tuple[tuple[str, str], ...] = (),
     ):
         if getattr(dynamic_loader, "mixture_prep_to_ahs", None) is None:
-            raise ValueError("Projection needs a mixture fit (mixture_feedback); v2 fits are no longer projected")
+            raise ValueError("Projection needs a fit of the PrEP mixture model (with mixture_prep_to_ahs)")
         self.dynamic_loader = dynamic_loader
         self.epi_loader = epi_loader
         self.units = units

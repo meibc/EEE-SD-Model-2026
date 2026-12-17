@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Modelling framework (supplementary figure; Fig. 1 until 2026-12-10).
+"""Modelling framework (supplementary figure).
 
 Left to right: (1) data: AMIS survey estimates by state (survey weights, respondent bootstrap and the AHS
 wording adjustment are processing steps, described in the caption) and CDC HIV surveillance by state; (2) the prevention-system model: eight measures evolving
 together by state, with the core loop between anticipated healthcare stigma (AHS) and PrEP use: men with AHS use
 PrEP less (the prevalence ratio r, through the PrEP mixture) and population PrEP feeds back on AHS (b, three
-values); (3) the HIV epidemic model: projected PrEP use, HIV testing and condomless sex from (2) drive a transmission
+values); (3) the HIV incidence model: projected PrEP use, HIV testing and condomless sex from (2) drive a transmission
 model calibrated to CDC surveillance, giving new infections and diagnoses; (4) intervention scenarios 2025-2036,
 each against no intervention. Colour shows what a box represents: data sources (sand), models (shaded containers: prevention-system
-model blue, HIV epidemic model purple), measures and outcomes (white boxes inside their model), interventions
-(green). Left to right, the study's workflow: data -> prevention-system model -> HIV epidemic model ->
+model blue, HIV incidence model purple), measures and outcomes (white boxes inside their model), interventions
+(green). Left to right, the study's workflow: data -> prevention-system model -> HIV incidence model ->
 scenario analysis (2025-2036, each scenario against no intervention, at three feedback values). The full pathway structure is in the supplement (figS_pathways,
 scripts/4_results/supplement.py).
 
@@ -30,7 +30,7 @@ from reporting import sources, style  # noqa: E402
 
 W, H = 174, 90                      # drawing units: millimetres at final size
 # Colour shows what a box represents: data sources (sand), a model (shaded container: blue the prevention-system
-# model, purple the HIV epidemic model), a measure or outcome (white box inside its model), an intervention
+# model, purple the HIV incidence model), a measure or outcome (white box inside its model), an intervention
 # (green). Light tints of the Okabe-Ito colours: (fill, edge).
 DATA = ("#fcf1dc", "#d4a543")
 PREVENTION = ("#eef4fa", "#86b2d4")
@@ -69,7 +69,7 @@ def figure() -> plt.Figure:
     ax.set_xlim(0, W)
     ax.set_ylim(0, H)
     ax.axis("off")
-    c1, c2, c3, c4 = (1, 35), (43, 55), (106, 32), (145, 28)   # data | prevention model | epidemic model | scenarios
+    c1, c2, c3, c4 = (1, 35), (43, 55), (106, 32), (145, 28)   # data | prevention model | HIV incidence model | scenarios
     bottom, low, high = 2, 17, 76          # model containers span low..high; the CDC line runs below them
 
     # data: the two sources (processing - survey weights, respondent bootstrap, AHS wording adjustment - in the caption)
@@ -102,9 +102,9 @@ def figure() -> plt.Figure:
     arrow(ax, (ax_r, other[1] + other[3]), (ax_r, prep[1]))
     arrow(ax, (c1[0] + c1[1], 46), (ahs[0], 46))                    # survey data -> model
 
-    # HIV epidemic model: container; projected inputs from the prevention model -> new infections and diagnoses
+    # HIV incidence model: container; projected inputs from the prevention model -> new infections and diagnoses
     x, w = c3
-    header(ax, x, w, "HIV epidemic model", EPI[1])
+    header(ax, x, w, "HIV incidence model", EPI[1])
     container(ax, x, low, w, high - low, EPI)
     inputs, outcomes = (x + 2.5, 39, w - 5, 15), (x + 2.5, 19.5, w - 5, 11)
     box(ax, *inputs, "PrEP use,\nHIV testing,\ncondomless sex", MEASURE)
@@ -115,7 +115,7 @@ def figure() -> plt.Figure:
             fontsize=style.FONT, linespacing=1.15)
     arrow(ax, (prep[0] + prep[2], 46), (inputs[0], 46))             # PrEP use -> inputs
     arrow(ax, (other[0] + other[2], other[1] + other[3] / 2), (inputs[0], 41), rad=0.25)   # testing, condomless sex -> inputs
-    # CDC surveillance -> calibration: along the bottom, up, into the epidemic model
+    # CDC surveillance -> calibration: along the bottom, up, into the HIV incidence model
     cx = x - 3.5
     ax.plot([c1[0] + c1[1], cx, cx], [bottom + 6.5, bottom + 6.5, 25], color=style.OBSERVED, lw=1.0)
     arrow(ax, (cx, 25), (x, 25))

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+"""Run the baseline and the scenarios for one research bundle (pipeline/scenarios.py) and write their paired
+summaries; run_pipeline.sh calls it once per model specification."""
 from __future__ import annotations
 
 import argparse
@@ -9,13 +11,13 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from config.interventions import PAPER_SCENARIOS, SCENARIO_CODEBOOK, SUPPLEMENT_SCENARIOS
+from config.interventions import PAPER_SCENARIOS, SCENARIO_CODEBOOK
 from config.projection import INTERVENTION_DURATION_STEPS, N_SAMPLES, REPORT_YEARS, SEED, TARGET_END_YEAR
 from pipeline.scenarios import ScenarioRunConfig, run_scenarios
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run the baseline and scenarios from the research bundle (dynamic + epidemic models)")
+    parser = argparse.ArgumentParser(description="Run the baseline and scenarios from the research bundle (prevention-system and HIV incidence models)")
     parser.add_argument("--standardized-input-path", type=Path, default=REPO_ROOT / "results/03_fits/primary/bundles/primary_fb_0.npz")
     parser.add_argument("--output-dir", type=Path, default=REPO_ROOT / "results/04_scenarios/primary/primary_fb_0")
     parser.add_argument("--n-samples", type=int, default=N_SAMPLES)
@@ -25,9 +27,9 @@ def main() -> None:
         "--intervention-duration-steps",
         type=int,
         default=INTERVENTION_DURATION_STEPS,
-        help="Number of 2-year dynamic-model steps over which interventions ramp to full strength; 3 = 6 years.",
+        help="Two-year steps over which interventions ramp to full strength (default 1: full strength in 2028).",
     )
-    parser.add_argument("--scenario", dest="scenarios", action="append", choices=sorted(SCENARIO_CODEBOOK), help="Scenario code to run; repeatable. Default: the paper and supplement scenarios.")
+    parser.add_argument("--scenario", dest="scenarios", action="append", choices=sorted(SCENARIO_CODEBOOK), help="Scenario code to run; repeatable. Default: the paper scenarios (config/interventions.py).")
     parser.add_argument(
         "--report-year", dest="report_years", type=int, action="append",
         help="Endpoint year to summarize; repeatable. Default: config/projection.py REPORT_YEARS.",
@@ -43,7 +45,7 @@ def main() -> None:
         ScenarioRunConfig(
             standardized_input_path=args.standardized_input_path,
             output_dir=args.output_dir,
-            scenario_codes=args.scenarios or list(PAPER_SCENARIOS + SUPPLEMENT_SCENARIOS),
+            scenario_codes=args.scenarios or list(PAPER_SCENARIOS),
             n_samples=args.n_samples,
             seed=args.seed,
             target_end_year=args.target_end_year,

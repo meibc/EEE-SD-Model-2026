@@ -7,12 +7,10 @@ Every result is given for the three PrEP -> AHS feedback values (reporting/sourc
 Table 1  Pooled over the primary states: infections averted 2025-2036 (number and percent of baseline) and the
          change in 2036 incidence, median and 95% interval, for halving AHS from its 2024 level, holding AHS at
          or below its 2024 level, stigma-resilient services (half the PrEP gap for men with AHS closed, AHS
-         unchanged), a PrEP stall (PrEP use among men without AHS held at its 2024 level) and a worsening stigma
-         climate (general social and family stigma raised by a sustained 2022-sized rise).
+         unchanged).
 Fig. 4   Where halving AHS helps most, and why: HIV infections averted per 100,000 MSM per year, 2025-2036, against
          the reduction in AHS by 2036 (percentage points), by state, one panel per feedback value (each with its own
-         axis ranges), shaded by baseline HIV infections per 100,000 MSM per year; every state labelled. (Until
-         2026-12-10 Fig. 4 had two panels: A, now figS_state_effects, and B, the no-feedback panel only.)
+         axis ranges), shaded by baseline HIV infections per 100,000 MSM per year; every state labelled.
 Fig. S   (figS_state_effects) HIV infections averted per 100,000 MSM per year by state, each feedback value, median
          and middle 50% of draws, states ordered by the reference.
 Fig. S   Breakdown of figS_state_effects by state (2025-2036): (A) infections averted per 100,000 MSM per year;
@@ -53,8 +51,6 @@ SCENARIOS = {
     "halve_ahs": "Halve AHS from its 2024 level",
     "ahs_no_worsening": "Hold AHS at or below its 2024 level",
     "resilient_services": "Stigma-resilient services",
-    "prep_stall": "PrEP stall",
-    "worsening_climate": "Worsening stigma climate",
 }
 FEEDBACK = sources.FEEDBACK
 REFERENCE = "0"
@@ -191,7 +187,7 @@ def state_effects_figure(table: pd.DataFrame) -> plt.Figure:
 
 
 def state_rates_figure(table: pd.DataFrame) -> plt.Figure:
-    """Supplement (Fig. 4A until 2026-12-10): HIV infections averted per 100,000 MSM per year by state (states
+    """Supplement: HIV infections averted per 100,000 MSM per year by state (states
     along x, most first), each feedback value, median and middle 50% of draws."""
     style.apply()
     q = {p: table.loc[p].unstack("measure") for p in FEEDBACK}

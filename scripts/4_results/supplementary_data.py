@@ -2,8 +2,8 @@
 """Supplementary Data workbook: the large tables that accompany the Supplementary Methods.
 
 Sheets: README; state results of halving AHS by feedback value (from tableS_state_effects.csv); the state
-precision screen for all states with AMIS data (the "Supplementary Data" cited in the Table S3 note); and
-Supplementary Table S12 at full precision (tableS12_sensitivity_paired.csv). Run after
+precision screen for all states with AMIS data (the "Supplementary Data" cited in the precision-screen table); and
+the paired sensitivity table at full precision (tableS12_sensitivity_paired.csv). Run after
 table1_fig4_ahs_reduction.py and tableS_sensitivity.py. Aggregates only; no respondent-level AMIS data.
 
 Output: results/paper/supplement/Supplementary_Data.xlsx

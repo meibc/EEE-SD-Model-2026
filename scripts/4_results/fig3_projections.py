@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Results, section 2: projections over time (Figs 2 and 3; one two-panel Fig. 3 until 2026-12-10).
+"""Results, section 2: projections over time (Figs 2 and 3).
 
 Fig. 2   Anticipated healthcare stigma (AHS), the primary states combined (state values weighted by MSM
-         population, the weights of the epidemic model): observed 2017-18 to 2023-24 (wording-adjusted, as in the
+         population, the weights of the HIV incidence model): observed 2017-18 to 2023-24 (wording-adjusted, as in the
          model; median and 95% interval across respondent-bootstrap draws), then 2024-2036 without intervention
          for each PrEP -> AHS feedback value (-0.075 affirming care, 0 the reference, +0.15 the best fit to the
          wording-adjusted trends; median and 95% interval across draws), and AHS halved from its 2024 level (the

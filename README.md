@@ -1,31 +1,55 @@
 # EEE-SD-Model-2026
 
-Code for the paper's state-level model of stigma and HIV prevention among men who have sex with men (MSM)
-in the United States. Survey data from the American Men's Internet Survey (AMIS, 2017-2024) and CDC
-surveillance are combined in two linked models:
+Code for the paper's state-level analysis of anticipated healthcare stigma (AHS) and HIV prevention among men
+who have sex with men (MSM) in the United States, 2017-2036. Survey data from the American Men's Internet Survey
+(AMIS, 2017-2024) and CDC surveillance are combined in two linked models:
 
-- **Dynamic model:** how anticipated healthcare stigma (AHS), general social and family stigma, outness,
-  healthcare contact, risk behaviour, PrEP use and HIV testing evolve together in each state. It is fitted
-  hierarchically (nation, Census division, state) to 500 respondent-bootstrap draws.
-- **Epidemic model:** a hierarchical Bayesian model of HIV incidence and diagnoses, fitted to CDC
-  estimates, that turns projected PrEP use, risk behaviour and testing into infections.
+- **Prevention-system model:** how eight survey measures (three stigma measures, disclosure, healthcare visits,
+  condomless sex, PrEP use and HIV testing) change together in two-year steps in each of 24 states. PrEP use is
+  a mixture of use among men with and without AHS, P = P0 [1 - A (1 - r)], with P0 following logistic diffusion
+  toward a state-specific ceiling. Feedback from PrEP use to AHS is a coefficient b, examined at three values.
+  The model is fitted to 500 respondent-bootstrap replicates, with shrinkage from the nation to Census divisions
+  to states.
+- **HIV incidence model:** a reduced-form model of HIV incidence and diagnoses, calibrated to CDC surveillance
+  by hierarchical Bayesian estimation, that turns projected PrEP use, condomless sex and HIV testing into
+  infections.
 
-The scenarios project both models to 2036 and compare stigma-reduction scenarios with the baseline
-(for example, halving AHS from its 2024 level).
+The scenarios project both models to 2036 and compare halving AHS, holding AHS at its 2024 level and
+stigma-resilient services (halving the gap in PrEP use between men with and without AHS) with the baseline.
+
+## Paper terms and code names
+
+| In the paper | In the code |
+|---|---|
+| Prevention-system model | the "dynamic model": `models/dynamic/`, `pipeline/dynamic_fit.py` |
+| HIV incidence model | the "epi model": `models/epi/`, `pipeline/epi_fit.py` |
+| Transition matrix J, drift c | `J`, `drift` (or `u`) |
+| Regularization center and scale | `prior_mean`, `prior_tau` (`config/dynamic_*.csv`) |
+| Feedback (-0.075), No feedback (0), Feedback (+0.15) | specifications `primary_fb_neg075`, `primary_fb_0`, `primary_fb_pos15` |
+| Sensitivity: feedback +0.30; unadjusted AHS | `primary_fb_pos30`; `unadjusted_fb_pos45` |
+| Sensitivity: all-cycle prevalence ratio; persistence ±0.10; no geographic shrinkage | `evidence_all_years`; `persistence_low`, `persistence_high`; `no_hierarchy` (each also `*_fb_neg075`) |
+| Halving AHS; holding AHS at its 2024 level; stigma-resilient services | scenarios `halve_ahs`; `ahs_no_worsening`; `resilient_services` |
+| Anticipated healthcare stigma; general social stigma; family stigma | `stigma_ahs`; `stigma_gss`; `stigma_family` |
+| Disclosure to provider; healthcare provider visit | `out_gid`; `seehcp` |
+| Condomless anal sex with a partner of positive or unknown HIV status | `risk_behavior` |
+| Past-year PrEP use; HIV testing frequency | `prep_used`; `hivtest12` |
+
+The research bundles keep the array names (`sem_*`, `cdc_*`) of the StigmaScope dashboard's file layout, so the
+same reader works for both.
 
 ## Repository layout
 
 | Folder | Contents |
 |---|---|
-| `scripts/` | The analysis, in run order: `1_data/` (R), `2_evidence/` (R), `3_model/` (Python), `4_results/` (Python), `5_demographic/` (R + Python) |
-| `config/` | Model structure and settings: variables, pathways and priors (CSV), fitting, projection and scenario settings, sensitivity specifications |
-| `core/` | Shared helpers (logit transforms, year alignment) |
-| `data/` | The model-input file (`state_inputs.py`) and per-state input containers |
-| `models/` | Model equations: `dynamic/` (estimation, transforms, PrEP mixture), `epi/`, `scenarios/` (interventions) |
+| `scripts/` | The analysis, in run order: `1_data/` (R), `2_evidence/` (R), `3_model/` (Python), `4_results/` (Python), `5_demographic/` (R and Python), `6_dashboard/` (exploratory dashboard) |
+| `config/` | Model settings: measures, pathways and regularization (CSV), fitting, projection and scenario settings, model specifications |
+| `models/` | Model equations: `dynamic/` (estimation, transforms, PrEP mixture), `epi/` (HIV incidence model), `scenarios/` (interventions) |
 | `pipeline/` | Fitting and projection runners, scenario runs and their summaries |
-| `artifacts/` | Writer and reader of the research bundle (fitted parameters joined with the epidemic posterior) |
-| `reporting/` | Paths, summaries and plot style shared by the results scripts |
-| `inputs/` | Public inputs (CDC and AIDSVu files, MSM population margins); `inputs/restricted/` for AMIS (not in the repository) |
+| `data/` | The model-input file and per-unit input containers |
+| `artifacts/` | Writer and reader of the research bundle (fitted parameters joined with the HIV incidence model posterior) |
+| `core/` | Shared helpers (logit transforms, year grids) |
+| `reporting/` | Output paths, summaries and figure style shared by the results scripts |
+| `inputs/` | Data inputs (see Data) |
 
 `eee-model-workflow.html` (open in a browser) is a diagram of how the scripts, modules and outputs connect.
 
@@ -35,21 +59,25 @@ The scenarios project both models to 2036 and compare stigma-reduction scenarios
 - **Python** 3.9 or later:
 
   ```bash
-  python -m pip install -r requirements-calibration.txt   # requirements.txt plus PyMC for the epidemic model
+  python -m pip install -r requirements-calibration.txt   # requirements.txt plus PyMC for the HIV incidence model
   ```
 
-  Tested with Python 3.9.13, NumPy 1.23, pandas 2.3, SciPy 1.12, PyMC 5.12, ArviZ 0.16. The epidemic fit
-  needs a C compiler (on macOS, the Xcode command-line tools); PyTensor uses it to compile the model.
+  The tested versions are listed in `requirements.txt`. Fitting the HIV incidence model needs a C compiler (on
+  macOS, the Xcode command-line tools), which PyTensor uses to compile the model.
 
 ## Data
 
-- **AMIS (restricted).** The annual restricted-use AMIS files (`sitq<year>_*.dta`, 2017-2019 and
-  2021-2024) are obtained under a data use agreement and are not distributed. Place them in
-  `inputs/restricted/amis_raw/`; the folder is ignored by Git. `results/` is also ignored, because
-  several outputs contain respondent-level data.
-- **Public inputs (included).** CDC AtlasPlus and AIDSVu files in `inputs/cdc_raw/` (sources and download
-  dates in `inputs/cdc_raw/SOURCES.md`), and state and national MSM population margins in `inputs/`
-  (from the MSM-Population-Estimates repository).
+None of the data files are in the repository.
+
+- **AMIS (restricted).** The annual restricted-use AMIS files (`sitq<year>_*.dta`, 2017-2019 and 2021-2024)
+  are obtained under a data use agreement. Place them in `inputs/restricted/amis_raw/`.
+- **CDC and AIDSVu (public).** Download the CDC AtlasPlus exports and AIDSVu state PrEP files listed in
+  `inputs/cdc_raw/SOURCES.md` into `inputs/cdc_raw/`.
+- **MSM population estimates.** `inputs/msm_state_population.csv`, `inputs/state_msm_margins.csv` and
+  `inputs/national_msm_margins.csv` (state MSM population and the demographic margins used for raking).
+
+`results/` is not in the repository either: it is regenerated by the pipeline, and several intermediate outputs
+contain respondent-level data.
 
 ## Running the analysis
 
@@ -57,45 +85,56 @@ All commands run from the repository root.
 
 ```bash
 ./run_pipeline.sh data evidence model results demographic   # everything, from the raw AMIS files
-./run_pipeline.sh                                           # model + results only (R outputs already current)
-./run_pipeline.sh results                                   # regenerate figures and tables from existing fits
+./run_pipeline.sh                                           # model and results only (R outputs already current)
+./run_pipeline.sh results                                   # figures, tables and paper numbers from existing fits
 ```
 
-| Stage | What it does | Time* |
-|---|---|---|
-| `data` | Clean AMIS; build CDC stocks; state weights and the 500-draw respondent bootstrap (wording-adjusted and unadjusted); precision screen; reported constants; national weights | 3 min |
-| `evidence` | AHS-PrEP association (prevalence ratio), the 2022 AHS wording change, climate associations | 20 s |
-| `model` | Model-input files; epidemic fit; 10 dynamic-model fits in parallel; bundles; 13 scenario runs in parallel | 2 h |
-| `results` | Paper figures and tables | 1.5 min |
-| `demographic` | Weighted trajectories by demographic group | 1 min |
-
-\*Measured on a 12-core Mac with 16 GB of memory; the dynamic-model fits take nearly all the time.
-
-The epidemic model is refitted (about 5 minutes) whenever the `data` stage runs; otherwise its stored
-posterior is reused unless `EPI_FIT=1` is set. Logs go to `results/logs/run_<date>_<time>/`.
-For a quick end-to-end check, `FIT_DRAWS=2 SCENARIO_SAMPLES=20 ./run_pipeline.sh` shrinks the run; use it
-only in a copy of the repository, since it overwrites `results/`.
-
-## Outputs
-
-Paper figures and tables are written to `results/paper/`, by where they appear in the paper:
-
-| Folder | Contents |
+| Stage | What it does |
 |---|---|
-| `main/` | Fig. 1 (`fig1_trajectories`), Fig. 2 (`fig2_ahs_projections`), Fig. 3 (`fig3_hiv_infections_averted`), Fig. 4 (`fig4_state_effects`), Table 1 (`table1_effects.csv`); the framework figure and the by-state panel are in `supplement/` (`figS_framework`, `figS_state_effects`) |
-| `supplement/` | Supplement figures (`figS_*`) and tables (`tableS_*.csv`): sensitivity analyses, incidence change over time by scenario, observed state changes (all primary states), AHS among PrEP non-users, state effects, projected AHS by state, Fig. 4 breakdown, PrEP-AHS co-evolution, demographic group trajectories, pathway structure, dynamic-model fit, epidemic calibration, model specification |
-| `source_data/` | The data behind each figure, named after it (e.g. `fig4_state_breakdown.csv`) |
-| `paper_numbers.md` | Every number quoted in the text, in paper order, with its source |
+| `data` | Clean AMIS; build CDC stocks; state raking weights and the 500-replicate respondent bootstrap (wording-adjusted and unadjusted AHS); state precision screen; national weights |
+| `evidence` | AHS-PrEP prevalence ratios; the 2022 AHS wording change; PrEP ceilings and growth; AHS among PrEP non-users; associations of the three stigma measures with PrEP use |
+| `model` | Model-input files; HIV incidence model calibration; 13 prevention-system model fits (4 feedback values, 9 sensitivity analyses); feedback profile; research bundles; 16 scenario runs |
+| `results` | Paper figures and tables (`results/paper/`) |
+| `demographic` | Weighted trajectories by race and ethnicity and by age group |
 
-The two projections are labelled "with PrEP→AHS feedback" (primary) and "without PrEP→AHS feedback".
-Reported constants (Table S4) are in `results/02_inputs/reported_constants.csv`.
+The prevention-system model fits take nearly all the time (1-2 hours on a 12-core Mac with 16 GB of memory;
+`MAX_JOBS`, default 3, limits how many run at once). The HIV incidence model is recalibrated (about 5 minutes)
+whenever the `data` stage runs; otherwise its stored posterior is reused unless `EPI_FIT=1` is set. Logs go to
+`results/logs/run_<date>_<time>/`. For a quick end-to-end check, `FIT_DRAWS=2 SCENARIO_SAMPLES=20
+./run_pipeline.sh` shrinks the run; use it only in a copy of the repository, since it overwrites `results/`.
 
-Intermediate outputs, numbered by stage: `00_amis/`, `00_cdc/` (cleaned data), `01_weights/`,
-`02_inputs/` (bootstrap draws, evidence, model-input files, epidemic posterior), `03_fits/` (primary fit
-and bundle), `04_scenarios/`, `05_sensitivity/`.
+## Paper outputs
 
-## Dashboard
+Written to `results/paper/` (`main/`, `supplement/`, and `source_data/` with the data behind each figure).
+`results/paper/paper_numbers.md` lists every number quoted in the text, in paper order, with its source file.
 
-The research bundles (`results/03_fits/primary/bundles/`) have the layout read by the
-EEE-Model-Dashboard-Integration repository, which keeps its own copy of the reader. Its `sem_*` and
-`cdc_*` array names are that dashboard's schema and are kept unchanged.
+| Output | Script |
+|---|---|
+| National trends in the eight measures, 2017-2024 | `scripts/4_results/fig2_trajectories.py` |
+| Change in the eight measures by state (supplement) | `scripts/4_results/fig2_trajectories.py` |
+| Observed and projected AHS under the three feedback settings | `scripts/4_results/fig3_projections.py` |
+| HIV infections averted by scenario and feedback setting | `scripts/4_results/fig3_projections.py` |
+| Infections averted per 100,000 MSM by state; components of state differences (supplement) | `scripts/4_results/table1_fig4_ahs_reduction.py` |
+| Analytical framework (supplement) | `scripts/4_results/fig1_framework.py` |
+| Trends by race and ethnicity and by age group (supplement) | `scripts/5_demographic/02_demographic_descriptives.py` |
+| Model pathways, specification table, model fit, HIV incidence model calibration (supplement) | `scripts/4_results/supplement.py` |
+| Infections averted by intervention size (supplement) | `scripts/4_results/figS_dose_response.py` |
+| AHS among all men and among PrEP non-users (supplement) | `scripts/4_results/figS_nonusers.py` |
+| Sensitivity analyses (supplement tables) | `scripts/4_results/tableS_sensitivity.py` |
+| Supplementary Data workbook | `scripts/4_results/supplementary_data.py` |
+| Every number in the text | `scripts/4_results/paper_numbers.py` |
+
+## Exploratory dashboard
+
+`scripts/6_dashboard/build_dashboard.py` writes `results/dashboard/model_dashboard.html`, a single-page,
+in-browser version of the prevention-system and HIV incidence models for the 24 states, using a subset of the
+paired draws. Its JavaScript model (`model.js`) is checked against the Python model by `validate.py` (needs
+Node.js). The page contains model parameters and state-level aggregates only.
+
+The published copy, `site/index.html`, is served by GitHub Pages at https://meibc.github.io/EEE-SD-Model-2026/
+(`.github/workflows/pages.yml` deploys it whenever `site/` changes). To update it after refitting:
+
+```bash
+python scripts/6_dashboard/validate.py                                   # JavaScript model matches the Python model
+python scripts/6_dashboard/build_dashboard.py --output site/index.html
+```

@@ -1,3 +1,4 @@
+"""One geographic unit (nation, Census division or state): its identifiers, survey years and CDC series."""
 from __future__ import annotations
 
 from dataclasses import dataclass

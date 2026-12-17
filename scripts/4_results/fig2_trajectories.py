@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Results, section 1: observed stigma and prevention trajectories (Fig. 1; Fig. 2 until 2026-12-10).
+"""Results, section 1: observed stigma and prevention trajectories (Fig. 1).
 
 Fig. 1   National trends in the eight modeled measures by AMIS cycle, 2017-2024 (national weights,
          scripts/1_data/07; survey-weighted 95% intervals; scripts/2_evidence/02), one panel per measure, grouped

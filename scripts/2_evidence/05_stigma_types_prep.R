@@ -9,7 +9,7 @@
 # Inputs: results/01_weights/state_raked.rds (scripts/1_data/03), results/02_inputs/state_screen/median55_states.csv
 # Output: results/02_inputs/stigma_types_prep.csv (model, term, prevalence ratio, 95% CI, n; group shares)
 #
-# Run from the repository root: Rscript scripts/2_evidence/06_stigma_types_prep.R
+# Run from the repository root: Rscript scripts/2_evidence/05_stigma_types_prep.R
 
 suppressPackageStartupMessages({
   library(tidyverse)

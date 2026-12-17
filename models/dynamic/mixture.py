@@ -43,5 +43,5 @@ def step_input(J: np.ndarray, x: np.ndarray, prep: int, shift: float | None = No
 def feedback_input(prep: np.ndarray, observed_prep: np.ndarray, b: float) -> np.ndarray:
     """The PrEP -> AHS feedback's input to AHS (centred logit) for population PrEP ``prep``: b x its centred logit,
     centred at the unit's mean logit of observed population PrEP (the state anchor, as for every measure). A known
-    input in the fit (DynamicFitRunner.feedback_offsets) and applied each year in the projection."""
+    input in the fit (DynamicFitRunner.feedback_offsets) and applied at each two-year step in the projection."""
     return b * (prep_logit(prep) - prep_logit(observed_prep).mean())

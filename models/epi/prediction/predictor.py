@@ -1,5 +1,4 @@
-# models/epi/prediction/predictor.py
-"""Epidemic model: incidence, diagnoses and the undiagnosed population."""
+"""HIV incidence model: incidence, diagnoses and the undiagnosed population."""
 
 import numpy as np
 from models.epi.params import POST_YEAR, RISK_BASELINE_FLOOR, RISK_RATIO_BOUNDS, EpiInputs, EpiOutput, EpiParams

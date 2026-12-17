@@ -1,5 +1,5 @@
-// Projection and epidemic model, ported from pipeline/projection.py (project, population_prep),
-// models/dynamic/mixture.py (feedback_input), models/scenarios/intervention.py and
+// Projection and HIV incidence model, ported from pipeline/projection.py (project, population_prep),
+// models/dynamic/mixture.py (feedback_input, prep_pathway_shift, step_input), models/scenarios/intervention.py and
 // models/epi/prediction/predictor.py. Checked against the Python model by scripts/6_dashboard/validate.py.
 (function (root) {
   "use strict";
@@ -31,9 +31,10 @@
   }
 
   // One draw, one fit: baseline (scn null) or scenario trajectory. Returns probabilities [measure][dynamic year]
-  // with population PrEP in the PrEP row. Each year: x = J x + u, plus the PrEP -> AHS feedback b x (logit of last
-  // year's population PrEP - the state's mean logit of observed PrEP) on AHS, then the interventions hold their
-  // targets (capped at the baseline path, the same run without interventions).
+  // with population PrEP in the PrEP row. Each two-year step: x = J x + u, with the pathways from PrEP (column P of
+  // J off its diagonal) acting on population PrEP rather than the P0 / ceiling coordinate, plus the PrEP -> AHS
+  // feedback b x (logit of the previous step's population PrEP - the state's mean logit of observed PrEP) on AHS;
+  // then the interventions hold their targets (capped at the baseline path, the same run without interventions).
   function trajectory(data, state, draw, fbKey, scn) {
     const v = data.v_names, m = v.length, years = data.dyn_years, n = years.length;
     const A = v.indexOf("stigma_ahs"), P = v.indexOf("prep_used");
@@ -68,8 +69,10 @@
       const X = Array.from({ length: m }, (_, i) => { const row = new Array(n).fill(0); for (let t = 0; t < k; t++) row[t] = x[i][t]; return row; });
       for (let t = k; t < n; t++) {
         const prev = col(X, t - 1);
-        let c = matvec(J, prev, m).map((val, i) => val + u[i]);
-        c[A] += bAt(t) * (logit(popPrep(probs(prev), t - 1), LOGIT_EPS) - prepRef);
+        const prepPrev = logit(popPrep(probs(prev), t - 1), LOGIT_EPS) - prepRef;   // centred logit of population PrEP
+        const shift = prepPrev - prev[P];                                         // mixture.prep_pathway_shift
+        let c = matvec(J, prev, m).map((val, i) => val + u[i] + (i === P ? 0 : J[i * m + P] * shift));
+        c[A] += bAt(t) * prepPrev;
         for (const iv of list) c = applyIv(c, t, iv, anchor, col(base, t));
         c.forEach((val, i) => { X[i][t] = val; });
       }
@@ -98,7 +101,7 @@
     });
   }
 
-  // Epidemic model (models/epi/prediction/predictor.py) for one trajectory.
+  // HIV incidence model (models/epi/prediction/predictor.py) for one trajectory.
   function epidemic(data, state, draw, traj) {
     const v = data.v_names, years = data.model_years, T = years.length, p = draw.epi;
     const testing = align(data.dyn_years, traj[v.indexOf("hivtest12")], years).map((x) => clip(x, 1e-6, 1 - 1e-6));

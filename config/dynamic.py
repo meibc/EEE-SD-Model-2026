@@ -18,17 +18,13 @@ class DynamicConfig:
         "hivtest12",
     ])
 
-    # Centered-logit/variable-level config. This single table contains
-    # reference probabilities and optional exogenous drift priors.
+    # One row per measure: reference probability, drift and persistence regularization.
     variable_config_path: Path = Path(__file__).resolve().parent / "dynamic_variables.csv"
 
     # Edge-level structural priors for the J matrix. One row is one directional
     # relationship, using J[target, source] orientation.
     structural_prior_path: Path = Path(__file__).resolve().parent / "dynamic_pathway_priors.csv"
 
-    # Selected diagonal persistence priors. These regularize own-variable
-    # persistence separately from directional structural pathways.
-    diagonal_prior_path: Path = Path(__file__).resolve().parent / "dynamic_persistence_priors.csv"
 
     def _variable_config(self) -> pd.DataFrame:
         df = pd.read_csv(self.variable_config_path)
@@ -101,21 +97,15 @@ class DynamicConfig:
             if pd.notna(pt) and str(pt).strip() != "":
                 tau[i, j] = float(pt)
 
-        if self.diagonal_prior_path.exists():
-            diag_df = pd.read_csv(self.diagonal_prior_path)
-            names = diag_df["variable"].astype(str)
-            if names.duplicated().any() or not names.isin(list(idx)).all():
-                raise ValueError(f"{self.diagonal_prior_path.name}: duplicate or unknown measures "
-                                 f"{sorted(set(names[names.duplicated() | ~names.isin(list(idx))]))}")
-            for row in diag_df.to_dict(orient="records"):
-                var = str(row["variable"])
-                k = idx[var]
-                pm = row.get("prior_mean", np.nan)
-                pt = row.get("prior_tau", np.nan)
-                if pd.notna(pm) and str(pm).strip() != "":
-                    mean[k, k] = float(pm)
-                if pd.notna(pt) and str(pt).strip() != "":
-                    tau[k, k] = float(pt)
+        # Persistence (the diagonal of J): from the measures table
+        for row in self._variable_config().to_dict(orient="records"):
+            k = idx[str(row["variable"])]
+            pm = row.get("persistence_prior_mean", np.nan)
+            pt = row.get("persistence_prior_tau", np.nan)
+            if pd.notna(pm) and str(pm).strip() != "":
+                mean[k, k] = float(pm)
+            if pd.notna(pt) and str(pt).strip() != "":
+                tau[k, k] = float(pt)
         return sign, mean, tau, allowed
 
     def drift_prior_arrays(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:

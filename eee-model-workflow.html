@@ -1827,10 +1827,10 @@ html&gt;body{padding:0}&lt;/style&gt;
         &lt;div class=&quot;eee-cluster-body&quot;&gt;
           &lt;div class=&quot;eee-node kind-r&quot; id=&quot;ahs-evidence&quot;&gt;AHS–PrEP association&lt;br&gt;&lt;small&gt;01_ahs_prep_evidence.R&lt;/small&gt;&lt;/div&gt;
           &lt;div class=&quot;eee-node kind-data&quot; id=&quot;prevalence-ratios&quot;&gt;State prevalence ratios&lt;br&gt;&lt;small&gt;ahs_prep_evidence.csv&lt;/small&gt;&lt;/div&gt;
-          &lt;div class=&quot;eee-node kind-r&quot; id=&quot;prep-diffusion&quot;&gt;PrEP ceilings + growth prior&lt;br&gt;&lt;small&gt;04_prep_diffusion.R&lt;/small&gt;&lt;/div&gt;
+          &lt;div class=&quot;eee-node kind-r&quot; id=&quot;prep-diffusion&quot;&gt;PrEP ceilings + growth prior&lt;br&gt;&lt;small&gt;03_prep_diffusion.R&lt;/small&gt;&lt;/div&gt;
           &lt;div class=&quot;eee-node kind-r&quot; id=&quot;wording-items&quot;&gt;Wording diagnostics&lt;br&gt;&lt;small&gt;02_wording_items.R&lt;/small&gt;&lt;/div&gt;
-          &lt;div class=&quot;eee-node kind-r&quot; id=&quot;climate&quot;&gt;Climate sensitivity&lt;br&gt;&lt;small&gt;03_climate_associations.R&lt;/small&gt;&lt;/div&gt;
-          &lt;div class=&quot;eee-node kind-r&quot; id=&quot;nonusers&quot;&gt;AHS among PrEP non-users&lt;br&gt;&lt;small&gt;05_ahs_among_nonusers.R&lt;/small&gt;&lt;/div&gt;
+          &lt;div class=&quot;eee-node kind-r&quot; id=&quot;nonusers&quot;&gt;AHS among PrEP non-users&lt;br&gt;&lt;small&gt;04_ahs_among_nonusers.R&lt;/small&gt;&lt;/div&gt;
+          &lt;div class=&quot;eee-node kind-r&quot; id=&quot;stigma-types&quot;&gt;Stigma types and PrEP use&lt;br&gt;&lt;small&gt;05_stigma_types_prep.R&lt;/small&gt;&lt;/div&gt;
         &lt;/div&gt;
         &lt;/section&gt;
 
@@ -1854,10 +1854,10 @@ html&gt;body{padding:0}&lt;/style&gt;
             &lt;div class=&quot;eee-node kind-py eee-fit-span&quot; id=&quot;build-inputs&quot;&gt;Build state inputs&lt;br&gt;&lt;small&gt;01_build_state_inputs.py&lt;br&gt;data/state_inputs.py · workbook.py&lt;/small&gt;&lt;/div&gt;
             &lt;div class=&quot;eee-node kind-data eee-fit-span&quot; id=&quot;state-inputs&quot;&gt;state_inputs.npz&lt;/div&gt;
             &lt;div class=&quot;eee-node kind-py&quot; id=&quot;fit-dynamic&quot;&gt;Fit dynamic model&lt;br&gt;&lt;small&gt;03_fit_dynamic_model.py&lt;/small&gt;&lt;/div&gt;
-            &lt;div class=&quot;eee-node kind-py&quot; id=&quot;fit-epi&quot;&gt;Fit epidemic model&lt;br&gt;&lt;small&gt;02_fit_epi_model.py&lt;/small&gt;&lt;/div&gt;
+            &lt;div class=&quot;eee-node kind-py&quot; id=&quot;fit-epi&quot;&gt;Fit HIV incidence model&lt;br&gt;&lt;small&gt;02_fit_epi_model.py&lt;/small&gt;&lt;/div&gt;
             &lt;div class=&quot;eee-node kind-data&quot; id=&quot;dynamic-fits&quot;&gt;Dynamic-model fits&lt;br&gt;&lt;small&gt;fitted matrices + drift&lt;/small&gt;&lt;/div&gt;
             &lt;div class=&quot;eee-node kind-py eee-fit-span&quot; id=&quot;profile-feedback&quot;&gt;Profile PrEP → AHS feedback&lt;br&gt;&lt;small&gt;06_profile_feedback.py&lt;/small&gt;&lt;/div&gt;
-            &lt;div class=&quot;eee-node kind-data&quot; id=&quot;epi-posterior&quot;&gt;Epidemic posterior&lt;br&gt;&lt;small&gt;parameter draws&lt;/small&gt;&lt;/div&gt;
+            &lt;div class=&quot;eee-node kind-data&quot; id=&quot;epi-posterior&quot;&gt;HIV incidence model posterior&lt;br&gt;&lt;small&gt;parameter draws&lt;/small&gt;&lt;/div&gt;
           &lt;/div&gt;
         &lt;/section&gt;
 
@@ -1882,12 +1882,12 @@ html&gt;body{padding:0}&lt;/style&gt;
 
           &lt;section class=&quot;eee-cluster internal-epi&quot; data-group=&quot;epi&quot;&gt;
             &lt;button class=&quot;eee-cluster-head cursor-interaction&quot; type=&quot;button&quot; aria-expanded=&quot;true&quot;&gt;
-              &lt;span&gt;Epidemic-model internals&lt;/span&gt;&lt;span class=&quot;eee-toggle&quot;&gt;−&lt;/span&gt;
+              &lt;span&gt;HIV incidence model internals&lt;/span&gt;&lt;span class=&quot;eee-toggle&quot;&gt;−&lt;/span&gt;
             &lt;/button&gt;
             &lt;div class=&quot;eee-cluster-body&quot;&gt;
-              &lt;div class=&quot;eee-node kind-epi&quot; id=&quot;epi-fit-module&quot;&gt;Fit hierarchical epidemic model&lt;br&gt;&lt;small&gt;pipeline/epi_fit.py&lt;/small&gt;&lt;/div&gt;
+              &lt;div class=&quot;eee-node kind-epi&quot; id=&quot;epi-fit-module&quot;&gt;Fit hierarchical HIV incidence model&lt;br&gt;&lt;small&gt;pipeline/epi_fit.py&lt;/small&gt;&lt;/div&gt;
               &lt;div class=&quot;eee-node kind-epi&quot; id=&quot;alignment&quot;&gt;Align model years&lt;br&gt;&lt;small&gt;core/years.py&lt;/small&gt;&lt;/div&gt;
-              &lt;div class=&quot;eee-node kind-epi&quot; id=&quot;epi-params&quot;&gt;Represent epidemic parameters&lt;br&gt;&lt;small&gt;models/epi/params.py&lt;/small&gt;&lt;/div&gt;
+              &lt;div class=&quot;eee-node kind-epi&quot; id=&quot;epi-params&quot;&gt;Represent HIV incidence model parameters&lt;br&gt;&lt;small&gt;models/epi/params.py&lt;/small&gt;&lt;/div&gt;
             &lt;/div&gt;
           &lt;/section&gt;
         &lt;/div&gt;
@@ -1925,7 +1925,7 @@ html&gt;body{padding:0}&lt;/style&gt;
           &lt;div class=&quot;eee-node kind-py&quot; id=&quot;run-scenarios&quot;&gt;Run scenarios&lt;br&gt;&lt;small&gt;05_run_scenarios.py&lt;/small&gt;&lt;/div&gt;
           &lt;div class=&quot;eee-node kind-module&quot; id=&quot;scenarios&quot;&gt;Coordinate scenarios&lt;br&gt;&lt;small&gt;scenarios.py&lt;/small&gt;&lt;/div&gt;
           &lt;div class=&quot;eee-node kind-module&quot; id=&quot;projection&quot;&gt;Run coupled projection&lt;br&gt;&lt;small&gt;projection.py&lt;/small&gt;&lt;/div&gt;
-          &lt;div class=&quot;eee-node kind-module&quot; id=&quot;epi-adapter&quot;&gt;Build epidemic inputs&lt;br&gt;&lt;small&gt;models/epi/input_adapter.py&lt;/small&gt;&lt;/div&gt;
+          &lt;div class=&quot;eee-node kind-module&quot; id=&quot;epi-adapter&quot;&gt;Build HIV incidence model inputs&lt;br&gt;&lt;small&gt;models/epi/input_adapter.py&lt;/small&gt;&lt;/div&gt;
           &lt;div class=&quot;eee-node kind-module&quot; id=&quot;epi-predictor&quot;&gt;Project HIV outcomes&lt;br&gt;&lt;small&gt;models/epi/prediction/predictor.py&lt;/small&gt;&lt;/div&gt;
           &lt;div class=&quot;eee-node kind-module&quot; id=&quot;projection-results&quot;&gt;Compare and summarize paired results&lt;br&gt;&lt;small&gt;pipeline/scenario_results.py&lt;/small&gt;&lt;/div&gt;
           &lt;div class=&quot;eee-node kind-data&quot; id=&quot;endpoints&quot;&gt;Trajectories + HIV endpoints&lt;br&gt;&lt;small&gt;scenario result files&lt;/small&gt;&lt;/div&gt;
@@ -1946,7 +1946,7 @@ html&gt;body{padding:0}&lt;/style&gt;
     &lt;/div&gt;
   &lt;/div&gt;
 
-  &lt;div class=&quot;eee-accessible text-small&quot; aria-live=&quot;polite&quot;&gt;Six-stage workflow: R data preparation and evidence analyses feed separate dynamic-model and epidemic-model fits; those fits are bundled and used by coupled scenario projections, which feed the paper results and the dashboard. A parallel demographic branch produces descriptive subgroup analyses without feeding the fitted models.&lt;/div&gt;
+  &lt;div class=&quot;eee-accessible text-small&quot; aria-live=&quot;polite&quot;&gt;Six-stage workflow: R data preparation and evidence analyses feed separate dynamic-model and HIV incidence model fits; those fits are bundled and used by coupled scenario projections, which feed the paper results and the dashboard. A parallel demographic branch produces descriptive subgroup analyses without feeding the fitted models.&lt;/div&gt;
 &lt;/div&gt;
 
 &lt;style&gt;
@@ -2037,7 +2037,7 @@ html&gt;body{padding:0}&lt;/style&gt;
   const svg = document.getElementById(&#x27;eee-links&#x27;);
   const nodeGroup = {
     &#x27;clean-amis&#x27;:&#x27;data&#x27;,&#x27;national-weights&#x27;:&#x27;data&#x27;,&#x27;cdc-stocks&#x27;:&#x27;data&#x27;,&#x27;state-weights&#x27;:&#x27;data&#x27;,&#x27;state-bootstrap&#x27;:&#x27;data&#x27;,&#x27;state-screen&#x27;:&#x27;data&#x27;,&#x27;prepared-inputs&#x27;:&#x27;data&#x27;,
-    &#x27;ahs-evidence&#x27;:&#x27;evidence&#x27;,&#x27;prevalence-ratios&#x27;:&#x27;evidence&#x27;,&#x27;prep-diffusion&#x27;:&#x27;evidence&#x27;,&#x27;wording-items&#x27;:&#x27;evidence&#x27;,&#x27;climate&#x27;:&#x27;evidence&#x27;,&#x27;nonusers&#x27;:&#x27;evidence&#x27;,
+    &#x27;ahs-evidence&#x27;:&#x27;evidence&#x27;,&#x27;prevalence-ratios&#x27;:&#x27;evidence&#x27;,&#x27;prep-diffusion&#x27;:&#x27;evidence&#x27;,&#x27;wording-items&#x27;:&#x27;evidence&#x27;,&#x27;nonusers&#x27;:&#x27;evidence&#x27;,&#x27;stigma-types&#x27;:&#x27;evidence&#x27;,
     &#x27;group-bootstrap&#x27;:&#x27;demographic&#x27;,&#x27;demographic-descriptives&#x27;:&#x27;demographic&#x27;,
     &#x27;build-inputs&#x27;:&#x27;fit&#x27;,&#x27;state-inputs&#x27;:&#x27;fit&#x27;,&#x27;fit-dynamic&#x27;:&#x27;fit&#x27;,&#x27;dynamic-fits&#x27;:&#x27;fit&#x27;,&#x27;fit-epi&#x27;:&#x27;fit&#x27;,&#x27;epi-posterior&#x27;:&#x27;fit&#x27;,&#x27;profile-feedback&#x27;:&#x27;fit&#x27;,
     &#x27;build-bundle&#x27;:&#x27;bundle&#x27;,&#x27;research-bundle&#x27;:&#x27;bundle&#x27;,&#x27;bundle&#x27;:&#x27;bundle&#x27;,&#x27;runtime&#x27;:&#x27;bundle&#x27;,
@@ -2049,12 +2049,12 @@ html&gt;body{padding:0}&lt;/style&gt;
   };
   const edges = [
     [&#x27;clean-amis&#x27;,&#x27;state-weights&#x27;,&#x27;survey data&#x27;], [&#x27;cdc-stocks&#x27;,&#x27;state-weights&#x27;,&#x27;stocks&#x27;], [&#x27;state-weights&#x27;,&#x27;state-bootstrap&#x27;,&#x27;weighted estimates&#x27;], [&#x27;state-bootstrap&#x27;,&#x27;state-screen&#x27;,&#x27;precision&#x27;], [&#x27;state-screen&#x27;,&#x27;prepared-inputs&#x27;,&#x27;&#x27;],
-    [&#x27;prepared-inputs&#x27;,&#x27;ahs-evidence&#x27;,&#x27;weighted respondents&#x27;], [&#x27;ahs-evidence&#x27;,&#x27;prevalence-ratios&#x27;,&#x27;aPR + uncertainty&#x27;], [&#x27;prepared-inputs&#x27;,&#x27;prep-diffusion&#x27;,&#x27;weighted respondents&#x27;], [&#x27;prevalence-ratios&#x27;,&#x27;prep-diffusion&#x27;,&#x27;r&#x27;], [&#x27;prepared-inputs&#x27;,&#x27;wording-items&#x27;,&#x27;&#x27;], [&#x27;national-weights&#x27;,&#x27;wording-items&#x27;,&#x27;national weights&#x27;], [&#x27;prepared-inputs&#x27;,&#x27;climate&#x27;,&#x27;weighted respondents + wording shift&#x27;],
+    [&#x27;prepared-inputs&#x27;,&#x27;ahs-evidence&#x27;,&#x27;weighted respondents&#x27;], [&#x27;ahs-evidence&#x27;,&#x27;prevalence-ratios&#x27;,&#x27;aPR + uncertainty&#x27;], [&#x27;prepared-inputs&#x27;,&#x27;prep-diffusion&#x27;,&#x27;weighted respondents&#x27;], [&#x27;prevalence-ratios&#x27;,&#x27;prep-diffusion&#x27;,&#x27;r&#x27;], [&#x27;prepared-inputs&#x27;,&#x27;wording-items&#x27;,&#x27;&#x27;], [&#x27;national-weights&#x27;,&#x27;wording-items&#x27;,&#x27;national weights&#x27;], [&#x27;prepared-inputs&#x27;,&#x27;stigma-types&#x27;,&#x27;weighted respondents&#x27;], [&#x27;stigma-types&#x27;,&#x27;paper-results&#x27;,&#x27;stigma-type associations&#x27;],
     [&#x27;clean-amis&#x27;,&#x27;national-weights&#x27;,&#x27;cleaned respondents&#x27;], [&#x27;cdc-stocks&#x27;,&#x27;national-weights&#x27;,&#x27;age × PrEP targets&#x27;], [&#x27;national-weights&#x27;,&#x27;group-bootstrap&#x27;,&#x27;national weights&#x27;], [&#x27;group-bootstrap&#x27;,&#x27;demographic-descriptives&#x27;,&#x27;trajectory draws&#x27;],
     [&#x27;prepared-inputs&#x27;,&#x27;build-inputs&#x27;,&#x27;workbook + bootstrap&#x27;], [&#x27;build-inputs&#x27;,&#x27;state-inputs&#x27;,&#x27;&#x27;], [&#x27;state-inputs&#x27;,&#x27;fit-dynamic&#x27;,&#x27;&#x27;], [&#x27;prevalence-ratios&#x27;,&#x27;fit-dynamic&#x27;,&#x27;r (mixture)&#x27;], [&#x27;prep-diffusion&#x27;,&#x27;fit-dynamic&#x27;,&#x27;ceilings + growth prior&#x27;], [&#x27;fit-dynamic&#x27;,&#x27;dynamic-fits&#x27;,&#x27;&#x27;],
     [&#x27;state-inputs&#x27;,&#x27;fit-epi&#x27;,&#x27;observed inputs&#x27;], [&#x27;cdc-stocks&#x27;,&#x27;fit-epi&#x27;,&#x27;CDC stocks&#x27;], [&#x27;fit-epi&#x27;,&#x27;epi-posterior&#x27;,&#x27;&#x27;],
     [&#x27;state-inputs&#x27;,&#x27;build-bundle&#x27;,&#x27;&#x27;], [&#x27;dynamic-fits&#x27;,&#x27;build-bundle&#x27;,&#x27;&#x27;], [&#x27;epi-posterior&#x27;,&#x27;build-bundle&#x27;,&#x27;&#x27;], [&#x27;build-bundle&#x27;,&#x27;research-bundle&#x27;,&#x27;calls&#x27;,&#x27;call&#x27;], [&#x27;research-bundle&#x27;,&#x27;bundle&#x27;,&#x27;&#x27;], [&#x27;bundle&#x27;,&#x27;runtime&#x27;,&#x27;loads&#x27;],
-    [&#x27;runtime&#x27;,&#x27;run-scenarios&#x27;,&#x27;parameters&#x27;], [&#x27;run-scenarios&#x27;,&#x27;scenarios&#x27;,&#x27;calls&#x27;,&#x27;call&#x27;], [&#x27;scenarios&#x27;,&#x27;projection&#x27;,&#x27;runs&#x27;,&#x27;call&#x27;], [&#x27;projection&#x27;,&#x27;epi-adapter&#x27;,&#x27;trajectories&#x27;], [&#x27;epi-adapter&#x27;,&#x27;epi-predictor&#x27;,&#x27;epidemic inputs&#x27;], [&#x27;projection&#x27;,&#x27;projection-results&#x27;,&#x27;baseline + scenario outputs&#x27;], [&#x27;scenarios&#x27;,&#x27;projection-results&#x27;,&#x27;requests summaries&#x27;,&#x27;call&#x27;], [&#x27;projection-results&#x27;,&#x27;endpoints&#x27;,&#x27;&#x27;],
+    [&#x27;runtime&#x27;,&#x27;run-scenarios&#x27;,&#x27;parameters&#x27;], [&#x27;run-scenarios&#x27;,&#x27;scenarios&#x27;,&#x27;calls&#x27;,&#x27;call&#x27;], [&#x27;scenarios&#x27;,&#x27;projection&#x27;,&#x27;runs&#x27;,&#x27;call&#x27;], [&#x27;projection&#x27;,&#x27;epi-adapter&#x27;,&#x27;trajectories&#x27;], [&#x27;epi-adapter&#x27;,&#x27;epi-predictor&#x27;,&#x27;HIV incidence model inputs&#x27;], [&#x27;projection&#x27;,&#x27;projection-results&#x27;,&#x27;baseline + scenario outputs&#x27;], [&#x27;scenarios&#x27;,&#x27;projection-results&#x27;,&#x27;requests summaries&#x27;,&#x27;call&#x27;], [&#x27;projection-results&#x27;,&#x27;endpoints&#x27;,&#x27;&#x27;],
     [&#x27;fit-dynamic&#x27;,&#x27;dynamic-fit-module&#x27;,&#x27;calls&#x27;,&#x27;call&#x27;], [&#x27;dynamic-config&#x27;,&#x27;dynamic-fit-module&#x27;,&#x27;configures&#x27;,&#x27;call&#x27;], [&#x27;optimization-config&#x27;,&#x27;dynamic-fit-module&#x27;,&#x27;&#x27;,&#x27;call&#x27;], [&#x27;shrinkage-config&#x27;,&#x27;hierarchy&#x27;,&#x27;&#x27;,&#x27;call&#x27;], [&#x27;dynamic-fit-module&#x27;,&#x27;hierarchy&#x27;,&#x27;&#x27;], [&#x27;hierarchy&#x27;,&#x27;dynamic-transforms&#x27;,&#x27;&#x27;], [&#x27;hierarchy&#x27;,&#x27;jacobian&#x27;,&#x27;&#x27;], [&#x27;jacobian&#x27;,&#x27;loss&#x27;,&#x27;optimizes&#x27;], [&#x27;runtime&#x27;,&#x27;dynamic-params&#x27;,&#x27;loads draws&#x27;,&#x27;call&#x27;],
     [&#x27;fit-epi&#x27;,&#x27;epi-fit-module&#x27;,&#x27;calls&#x27;,&#x27;call&#x27;], [&#x27;alignment&#x27;,&#x27;epi-fit-module&#x27;,&#x27;&#x27;,&#x27;call&#x27;], [&#x27;runtime&#x27;,&#x27;epi-params&#x27;,&#x27;loads draws&#x27;,&#x27;call&#x27;],
     [&#x27;intervention-config&#x27;,&#x27;scenarios&#x27;,&#x27;scenario codes&#x27;,&#x27;call&#x27;], [&#x27;projection-config&#x27;,&#x27;run-scenarios&#x27;,&#x27;run settings&#x27;,&#x27;call&#x27;], [&#x27;intervention-build&#x27;,&#x27;projection&#x27;,&#x27;builds changes&#x27;,&#x27;call&#x27;], [&#x27;mixture&#x27;,&#x27;projection&#x27;,&#x27;population PrEP + feedback&#x27;,&#x27;call&#x27;], [&#x27;mixture&#x27;,&#x27;dynamic-fit-module&#x27;,&#x27;feedback offsets&#x27;,&#x27;call&#x27;],
@@ -2145,7 +2145,7 @@ html&gt;body{padding:0}&lt;/style&gt;
       heading:&#x27;Output-table shape&#x27;,
       items:[
         &#x27;Dynamic summary rows = state (24) × scenario × report year × dynamic measure (8).&#x27;,
-        &#x27;Epidemic summary rows = state (24) × scenario × report year × epidemic endpoint (5); the current 5-scenario × 6-year run gives 3,600 rows.&#x27;,
+        &#x27;Epidemic summary rows = state (24) × scenario × report year × epidemic endpoint (5); the current 3-scenario × 6-year run gives 3,600 rows.&#x27;,
         &#x27;Each summary has 17 columns: identifiers plus 2.5th/50th/97.5th percentiles for baseline, scenario, difference and percent change.&#x27;,
         &#x27;Optional draw tables add draw (500): one row per state × scenario × year × draw × variable.&#x27;
       ]
@@ -2189,8 +2189,8 @@ html&gt;body{padding:0}&lt;/style&gt;
       heading:&#x27;What it does&#x27;,
       items:[
         &#x27;Runs one intervention specification across requested states and Monte Carlo samples.&#x27;,
-        &#x27;Pairs a dynamic-model draw with an epidemic-posterior draw, projects the prevention system, builds epidemic inputs and returns raw &lt;code&gt;ProjectionOutput&lt;/code&gt; trajectories.&#x27;,
-        &#x27;Primary model: each year steps forward with the feedback b (from last year’s population PrEP), then the interventions hold the targeted measures on their targets; population PrEP is rebuilt each year as ceiling × P₀ share × (1 − AHS × (1 − r)).&#x27;
+        &#x27;Pairs a dynamic-model draw with an HIV incidence model posterior draw, projects the prevention system, builds HIV incidence model inputs and returns raw &lt;code&gt;ProjectionOutput&lt;/code&gt; trajectories.&#x27;,
+        &#x27;Primary model: each two-year step moves forward with the feedback b (from the previous step’s population PrEP), then the interventions hold the targeted measures on their targets; population PrEP is rebuilt each year as ceiling × P₀ share × (1 − AHS × (1 − r)).&#x27;
       ]
     },
     &#x27;epi-adapter&#x27;: {
@@ -2241,7 +2241,7 @@ html&gt;body{padding:0}&lt;/style&gt;
       heading:&#x27;What it defines&#x27;,
       items:[
         &#x27;&lt;code&gt;INTERVENTION_CODEBOOK&lt;/code&gt;: measure-level changes—halving targets, holding a measure at its 2024 level, rises relative to the baseline path, and moving AHS to its benchmark.&#x27;,
-        &#x27;&lt;code&gt;SCENARIO_CODEBOOK&lt;/code&gt;: the policy scenarios; &lt;code&gt;PAPER_SCENARIOS&lt;/code&gt; are halve AHS, stigma-resilient services (closing half the AHS–PrEP gap), hold AHS at its 2024 level, worsening climate and PrEP stall.&#x27;,
+        &#x27;&lt;code&gt;SCENARIO_CODEBOOK&lt;/code&gt;: the policy scenarios; &lt;code&gt;PAPER_SCENARIOS&lt;/code&gt; are halve AHS, stigma-resilient services (closing half the AHS–PrEP gap), and hold AHS at its 2024 level.&#x27;,
         &#x27;This file declares codes, targets and labels only; it does not run a projection.&#x27;
       ]
     },
@@ -2265,7 +2265,7 @@ html&gt;body{padding:0}&lt;/style&gt;
       heading:&#x27;What it does&#x27;,
       items:[
         &#x27;Shared by the fit and the projection: &lt;code&gt;prep_without_ahs&lt;/code&gt; gives PrEP among men without AHS (P₀) from population PrEP, AHS and the prevalence ratio r; &lt;code&gt;prep_logit&lt;/code&gt; is the centred PrEP logit.&#x27;,
-        &#x27;&lt;code&gt;feedback_input&lt;/code&gt;: b × (logit of last year’s population PrEP − the unit’s mean observed logit), added to AHS each year, outside J.&#x27;
+        &#x27;&lt;code&gt;feedback_input&lt;/code&gt;: b × (logit of the previous step’s population PrEP − the unit’s mean observed logit), added to AHS at each step, outside J.&#x27;
       ]
     },
     &#x27;profile-feedback&#x27;: {

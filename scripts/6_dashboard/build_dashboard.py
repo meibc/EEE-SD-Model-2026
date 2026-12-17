@@ -6,13 +6,14 @@ state and the primary states combined.
 Exports, for each primary state, a subset of paired draws (the first draws of the scenario runner's pairing,
 pipeline/projection.py, seed 123): from each of the three main fits (feedback -0.075, 0, +0.15) the transition
 matrix, drift, anchors and the feedback b;
-the draw's observed 2018-2024 inputs and AHS-PrEP prevalence ratio; the state's PrEP ceiling; the paired epidemic-model parameters; the
+the draw's observed 2018-2024 inputs and AHS-PrEP prevalence ratio; the state's PrEP ceiling; the paired HIV incidence model parameters; the
 CDC inputs; and the observed trends (median and 95% interval across all input draws). Aggregates and model
 parameters only. The model itself is scripts/6_dashboard/model.js (checked against the Python model by
 scripts/6_dashboard/validate.py); the page is scripts/6_dashboard/template.html.
 
-Output: results/dashboard/model_dashboard.html (a single file; results/ is not committed).
-Run from the repository root: python scripts/6_dashboard/build_dashboard.py [--draws 50]
+Output: results/dashboard/model_dashboard.html (a single file; results/ is not committed). The published copy is
+site/index.html (GitHub Pages, .github/workflows/pages.yml): --output site/index.html.
+Run from the repository root: python scripts/6_dashboard/build_dashboard.py [--draws 50] [--output PATH]
 """
 from __future__ import annotations
 
@@ -112,6 +113,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--draws", type=int, default=50)
     parser.add_argument("--data-only", type=Path, default=None, help="Write only the exported data (JSON) to this path")
+    parser.add_argument("--output", type=Path, default=OUTPUT, help="Where to write the page (site/index.html to publish)")
     args = parser.parse_args()
     data = export(args.draws)
     if args.data_only:
@@ -120,9 +122,9 @@ def main() -> None:
         return
     page = (HERE / "template.html").read_text()
     page = page.replace("/*MODEL_JS*/", (HERE / "model.js").read_text()).replace("/*DATA_JSON*/", json.dumps(data))
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text(page)
-    print(f"dashboard: {OUTPUT} ({OUTPUT.stat().st_size / 1e6:.1f} MB)")
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(page)
+    print(f"dashboard: {args.output} ({args.output.stat().st_size / 1e6:.1f} MB)")
 
 
 if __name__ == "__main__":

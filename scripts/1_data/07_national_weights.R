@@ -275,7 +275,7 @@ if (!all(weight_summary$rake_converged)) {
 
 write_csv(bind_rows(demographic_fit, weight_summary), diagnostics_csv, na = "")
 
-# Supplementary Table S2: effect of PrEP calibration on weighted PrEP prevalence by age.
+# Supplementary table: effect of PrEP calibration on weighted PrEP prevalence by age.
 raked_respondents %>%
   group_by(year_group, age_group = as.character(age_group)) %>%
   summarise(

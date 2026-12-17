@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Supplement: model specification table, dynamic-model fit and epidemic-model calibration.
+"""Supplement: model specification table, dynamic-model fit and HIV incidence model calibration.
 
 Table S  Model specification, as fitted (pipeline/dynamic_fit.py specification and model_structure): centred-logit
          references, state anchoring, drift and persistence regularization, the estimated pathways and their regularization, the
@@ -16,7 +16,7 @@ Fig. S   Dynamic-model fit (reference, no feedback): observed state-period value
          absolute error next to the median sampling SD of the observed values (bootstrap), and the share of
          observed values whose per-draw residual (observed minus fitted, same draw, so it includes the
          observation's own sampling error) has a 95% interval containing zero.
-Fig. S   Epidemic-model calibration: observed CDC period means (new diagnoses, estimated incidence) against
+Fig. S   HIV incidence model calibration: observed CDC period means (new diagnoses, estimated incidence) against
          posterior period means with 90% intervals, primary states (scripts/3_model/02).
 
 Outputs (results/paper/supplement/): tableS_model_specification.csv; figS_pathways, figS_dynamic_fit and
@@ -68,8 +68,8 @@ def specification_table() -> pd.DataFrame:
     variables = pd.read_csv(CONFIG / "dynamic_variables.csv").set_index("variable")
     for v, r in variables.iterrows():
         rows.append(("Centred-logit reference (probability)", LABELS[v], f"{r.reference_prob:.3f}",
-                     "5th percentile of weighted state-period estimates, 24 primary states x 4 periods; sets the "
-                     "AHS benchmark"))
+                     "5th percentile of weighted state-period estimates, 24 primary states x 4 periods; not used to "
+                     "centre the fit (state anchoring below)"))
     rows.append(("State anchoring", "All measures", "State mean logit",
                  "Each measure centred at the state's own mean logit over the observed periods (per draw)"))
     for i, v in enumerate(v_names):
@@ -78,17 +78,16 @@ def specification_table() -> pd.DataFrame:
         elif i == prep:
             rows.append(("Drift regularization (center, scale)", LABELS[v], f"{fit.drift_mean[i]:.2f}, {fit.drift_tau[i]:.2f}",
                          "Growth rate of logit(P0 / ceiling) per step: random-effects mean of the observed state slopes "
-                         "(scripts/2_evidence/04)"))
+                         "(scripts/2_evidence/03)"))
         else:
             rows.append(("Drift regularization (center, scale)", LABELS[v], f"{fit.drift_mean[i]:.2f}, {fit.drift_tau[i]:.2f}",
                          variables.loc[v, "drift_note"]))
-    diagonal = pd.read_csv(CONFIG / "dynamic_persistence_priors.csv").set_index("variable")
     for i, v in enumerate(v_names):
         if i == prep:
             rows.append(("Persistence", LABELS[v], "Held at 1", "Logistic diffusion of P0 toward the ceiling; no inputs"))
         elif np.isfinite(fit.prior_mean[i, i]):
             rows.append(("Persistence regularization (center, scale)", LABELS[v], f"{fit.prior_mean[i, i]:.2f}, {fit.prior_tau[i, i]:.2f}",
-                         diagonal.loc[v, "evidence_note"] if v in diagonal.index else ""))
+                         variables.loc[v, "persistence_note"]))
     pathways = pd.read_csv(CONFIG / "dynamic_pathway_priors.csv")
     for _, r in pathways.iterrows():
         if not M[v_names.index(r.target), v_names.index(r.source)]:
@@ -106,7 +105,7 @@ def specification_table() -> pd.DataFrame:
          "from its posterior (scripts/2_evidence/01)"),
         ("PrEP mixture", "PrEP ceiling", f"{ceilings.min():.2f}-{ceilings.max():.2f} (primary states)",
          "PrEP users plus willing non-users among men without AHS, 2022-2024; states shrunk toward the pooled "
-         "value (scripts/2_evidence/04)"),
+         "value (scripts/2_evidence/03)"),
         ("PrEP mixture", "PrEP -> AHS feedback b", ", ".join(f"{b:+.3g}" for b in feedback),
          "Held, acting on population PrEP outside J; main set -0.075, 0, +0.15 (scripts/3_model/06)"),
     ]

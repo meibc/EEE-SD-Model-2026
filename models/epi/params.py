@@ -1,4 +1,4 @@
-"""Epidemic model parameters, inputs and outputs."""
+"""HIV incidence model parameters, inputs and outputs."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ RISK_RATIO_BOUNDS = (0.5, 3.0)  # risk behaviour relative to baseline, limited t
 
 @dataclass
 class EpiParams:
-    """Epidemic-model (hierarchical calibration) parameters for one geography and draw."""
+    """HIV incidence model (hierarchical calibration) parameters for one geography and draw."""
 
     beta: float
     kdx: float
@@ -37,7 +37,7 @@ class EpiInputs:
 
 @dataclass
 class EpiOutput:
-    """Epidemic-model output for one geography and draw."""
+    """HIV incidence model output for one geography and draw."""
     unit_id: str
     years: np.ndarray
     prep_on_count: np.ndarray

@@ -9,7 +9,7 @@ supplement feedback values (+0.30, the upper end of the range consistent with th
 reference, the prevalence ratio from all AMIS cycles, lower and higher persistence priors and no geographic
 shrinkage (config/specifications.py).
 
-Also Supplementary Table S12: for every specification, including the repeats at feedback -0.075, infections
+Also the paired sensitivity table (tableS12_sensitivity_paired.csv): for every specification, including the repeats at feedback -0.075, infections
 averted by halving AHS and by stigma-resilient services and their paired difference within each draw.
 
 Outputs: results/paper/supplement/tableS_sensitivity.csv, tableS12_sensitivity_paired.csv
@@ -58,7 +58,7 @@ ANALYSES = [
      "Effect from each state's own data alone."),
 ]
 
-# Supplementary Table S12: (specification, feedback label, scenario directory)
+# Paired sensitivity table: (specification, feedback label, scenario directory)
 PAIRED = [
     ("Main", "−0.075", sources.FEEDBACK["neg075"]),
     ("Main", "0", sources.FEEDBACK["0"]),

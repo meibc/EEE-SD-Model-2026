@@ -105,10 +105,10 @@ def relationship() -> None:
     out(f"- Pooled prevalence ratio of PrEP use, AHS vs none (AMIS 2017–2021): {ci(a.pooled_apr, a.pooled_low, a.pooled_high, lambda v: f'{v:.2f}')}; "
         f"states after pooling {a.state_pooled_min:.2f} to {a.state_pooled_max:.2f} "
         f"(unpooled {a.state_unpooled_min:.2f} to {a.state_unpooled_max:.2f}). [source_data/ahs_prep_association.csv]")
-    cl = pd.read_csv(IN / "climate_associations.csv").query("term == 'climate_ahs'").set_index(["model", "contrast"])
-    out("- AHS climate, prevalence ratio per 10 points: " + "; ".join(
-        f"{c.replace('_', ' ')}{' with social and family climate' if m == 'all_climates' else ''} "
-        f"{ci(r.pr, r.low, r.high, lambda v: f'{v:.2f}')}" for (m, c), r in cl.iterrows()) + ". [results/02_inputs/climate_associations.csv]")
+    st = pd.read_csv(IN / "stigma_types_prep.csv").query("model == 'mutually_adjusted'").set_index("term")
+    out("- Stigma measures and PrEP use, mutually adjusted prevalence ratios (AMIS 2017–2021): " + "; ".join(
+        f"{MEASURE_LABELS[t]} {ci(r.pr, r.low, r.high, lambda v: f'{v:.2f}')}" for t, r in st.iterrows())
+        + ". [results/02_inputs/stigma_types_prep.csv]")
     w = pd.read_csv(IN / "wording/shift_2022.csv").set_index("measure")
     out(f"- 2022 item change, AMIS 2022 vs 2021 (log-odds): AHS {w.loc['ahs', 'estimate']:.3f} (SE {w.loc['ahs', 'se']:.3f}); "
         f"unchanged items: experienced healthcare stigma {w.loc['ehs', 'estimate']:.2f}, general social {w.loc['gss', 'estimate']:.2f}, "
@@ -219,17 +219,17 @@ def methods_and_supplement() -> None:
         f"{int(screen.strict_precision_screen.sum())}. [results/02_inputs/state_screen/state_effective_n_screen.csv]")
     out(f"- Respondent-bootstrap replicates: {BOOTSTRAP_DRAWS}; dynamic-model fits per specification: {FIT_DRAWS}; "
         f"paired simulations per scenario run: {N_SAMPLES}. [config/fit.py, config/projection.py]")
-    out(f"- Permitted off-diagonal pathways: {spec.component.str.startswith('Pathway prior').sum()}. "
+    out(f"- Permitted off-diagonal pathways: {spec.component.str.startswith('Pathway regularization').sum()}. "
         "[supplement/tableS_model_specification.csv]")
-    out(f"- Epidemic-model posterior: {post['chain']} chains × {post['draw']} draws = {post['chain'] * post['draw']:,}.")
+    out(f"- HIV incidence model posterior: {post['chain']} chains × {post['draw']} draws = {post['chain'] * post['draw']:,}.")
     out("")
     out("## Supplement diagnostics")
     out("")
     diag = az.summary(idata, kind="diagnostics")
-    out(f"- Epidemic fit: {int(idata.sample_stats.diverging.sum())} divergences, maximum R-hat {diag.r_hat.max():.2f}, "
+    out(f"- HIV incidence model fit: {int(idata.sample_stats.diverging.sum())} divergences, maximum R-hat {diag.r_hat.max():.2f}, "
         f"minimum bulk ESS {diag.ess_bulk.min():.0f}, minimum tail ESS {diag.ess_tail.min():.0f}. [results/02_inputs/epi_fit/posterior.nc]")
     cal = pd.read_csv(DATA / "figS_epi_calibration.csv")
-    out("- Epidemic calibration, observed in the 90% interval (median absolute error): " + "; ".join(
+    out("- HIV incidence model calibration, observed in the 90% interval (median absolute error): " + "; ".join(
         f"{r.outcome} {r.period} {100 * r.coverage_90:.0f}% ({r.median_abs_error_pct:.1f}%)" for r in cal.itertuples())
         + ". [source_data/figS_epi_calibration.csv]")
     d = pd.read_csv(DATA / "figS_dynamic_fit.csv")

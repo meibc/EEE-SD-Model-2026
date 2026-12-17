@@ -12,7 +12,7 @@
 # 95%, logit for the proportions, delta method for the ratio.
 #
 # Output: results/02_inputs/ahs_among_nonusers.csv (aggregates only).
-# Run from the repository root: Rscript scripts/2_evidence/05_ahs_among_nonusers.R
+# Run from the repository root: Rscript scripts/2_evidence/04_ahs_among_nonusers.R
 
 suppressPackageStartupMessages({
   library(tidyverse)

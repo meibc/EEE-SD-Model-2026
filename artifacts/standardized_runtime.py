@@ -2,7 +2,7 @@
 
 Array axes follow one convention: draw first, geography second, measure axes next, and period last.
 Thus dynamic matrices are draw x state x target measure x source measure; dynamic trajectories are
-draw x state x measure x period; and epidemic posterior parameters are draw x state. A ``sample`` is
+draw x state x measure x period; and HIV incidence model posterior parameters are draw x state. A ``sample`` is
 reserved for the paired dynamic and epidemic draws created later by ``pipeline/projection.py``.
 
 Key names (``sem_*``, ``cdc_*``) follow the dashboard's standardized schema
@@ -206,7 +206,7 @@ class StandardizedDynamicLoader(_BaseStandardizedLoader):
 
 
 class StandardizedEpiLoader(_BaseStandardizedLoader):
-    """Epidemic-model posterior draws from the standardized bundle."""
+    """HIV incidence model posterior draws from the standardized bundle."""
 
     @property
     def years(self) -> np.ndarray:

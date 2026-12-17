@@ -1,3 +1,5 @@
+"""Penalized estimation objective for one unit's transition matrix J and drift c, with its analytic gradient
+(fit residuals, shrinkage toward the parent unit, pathway, persistence and drift regularization, stability penalty)."""
 from __future__ import annotations
 
 import numpy as np

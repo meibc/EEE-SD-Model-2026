@@ -13,7 +13,7 @@ measure and period order:
     v_names, years, source_draw_ids, and the source paths and workbook SHA-256
 
 The units are the nation, then each Census division followed by its states. The state fits
-(pipeline/dynamic_fit.py), the epidemic fit (pipeline/epi_fit.py) and the bundle
+(pipeline/dynamic_fit.py), the HIV incidence model fit (pipeline/epi_fit.py) and the bundle
 (artifacts/research_bundle.py) read only this file, through ``StateInputs.load``. Statistical estimation and
 division fallback are completed upstream in scripts/1_data/04_state_bootstrap.R.
 """

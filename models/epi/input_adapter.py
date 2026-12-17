@@ -1,4 +1,4 @@
-"""Epidemic-model inputs from a projected dynamic-model trajectory and the CDC stocks."""
+"""HIV incidence model inputs from a projected dynamic-model trajectory and the CDC stocks."""
 from __future__ import annotations
 
 import numpy as np
@@ -19,7 +19,7 @@ def epi_inputs_from_dynamic(
     prevalence_var: str = "Estimated HIV prevalence (MSM)",
     viral_suppression_var: str = "HIV viral suppression",
 ) -> EpiInputs:
-    """Epidemic-model inputs from a projected dynamic-model trajectory and the CDC stocks.
+    """HIV incidence model inputs from a projected dynamic-model trajectory and the CDC stocks.
 
     Testing is the projected HIV testing frequency (hivtest12: tests in the past two years, capped at four, / 4), as in the calibration. CDC stocks
     (PrEP-eligible and not virally suppressed) are interpolated within the CDC

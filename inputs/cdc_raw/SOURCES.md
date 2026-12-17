@@ -1,7 +1,8 @@
 # CDC and AIDSVu inputs
 
 Public data used by `scripts/1_data/02_build_cdc_stocks.R` (state-year surveillance and PrEP stocks for MSM)
-and, through its outputs, by the national weights and the epidemiological model.
+and, through its outputs, by the national weights and the HIV incidence model. The files are not distributed
+with the repository: download them as described below and place them in this folder.
 
 ## atlasplus_combined.csv
 
@@ -22,10 +23,8 @@ preliminary and excluded by the builder).
 | October 25, 2026 | PrEP coverage and number of persons prescribed (2017-2023) | Male | 13+ | All |
 | October 25, 2026 | PrEP coverage and number of persons prescribed (2017-2023) | Both sexes | 13-24, 25-34, 35-44, 45-54 | All |
 
-The raw exports and the script that combined them (`combine_atlasplus.py`) are kept outside the
-repository in the project archive (`EEE-SD-Model-2026-archive/inputs_cdc_raw_atlasplus_20261025/`).
-The combined file reproduces the stocks built from the earlier downloads exactly (October 25, 2026
-check), apart from empty national placeholder rows that the older download carried.
+The raw exports and the script that combined them (`combine_atlasplus.py`) are available from the
+authors.
 
 ## AIDSVu_State_PrEP_<year>_20240522.xlsx
 
@@ -37,4 +36,4 @@ PrEP targets).
 
 - `msm_state_population.csv`: estimated MSM population by state.
 - `state_msm_margins.csv`, `national_msm_margins.csv`: demographic margins for the state and
-  national raking (scripts/01, scripts/02).
+  national raking (scripts/1_data/03_state_weights.R, scripts/1_data/07_national_weights.R).
