@@ -82,8 +82,8 @@ Paper figures and tables are written to `results/paper/`, by where they appear i
 
 | Folder | Contents |
 |---|---|
-| `main/` | Fig. 1 (`fig1_framework`), Fig. 2 (`fig2_trajectories`), Fig. 3 (`fig3_projections`), Fig. 4 (`fig4_state_effects`), Fig. 5 (`fig5_nonusers`), Table 1 (`table1_effects.csv`) |
-| `supplement/` | Supplement figures (`figS_*`) and tables (`tableS_*.csv`): sensitivity analyses, observed state changes (all primary states), state effects, projected AHS by state, Fig. 4 breakdown, PrEP-AHS co-evolution, demographic group trajectories, pathway structure, dynamic-model fit, epidemic calibration, model specification |
+| `main/` | Fig. 1 (`fig1_trajectories`), Fig. 2 (`fig2_ahs_projections`), Fig. 3 (`fig3_hiv_infections_averted`), Fig. 4 (`fig4_state_effects`), Table 1 (`table1_effects.csv`); the framework figure and the by-state panel are in `supplement/` (`figS_framework`, `figS_state_effects`) |
+| `supplement/` | Supplement figures (`figS_*`) and tables (`tableS_*.csv`): sensitivity analyses, incidence change over time by scenario, observed state changes (all primary states), AHS among PrEP non-users, state effects, projected AHS by state, Fig. 4 breakdown, PrEP-AHS co-evolution, demographic group trajectories, pathway structure, dynamic-model fit, epidemic calibration, model specification |
 | `source_data/` | The data behind each figure, named after it (e.g. `fig4_state_breakdown.csv`) |
 | `paper_numbers.md` | Every number quoted in the text, in paper order, with its source |
 

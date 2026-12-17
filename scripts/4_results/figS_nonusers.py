@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Results: who remains without PrEP as it expands (Fig. 5).
+"""Supplement: who remains without PrEP as it expands (supplementary figure; Fig. 5 until 2026-11-28).
 
 With PrEP use among men with AHS a fraction r of that among men without (r < 1), men reporting AHS make up a
 growing share of the men still not using PrEP as PrEP expands:
@@ -8,13 +8,13 @@ With r held constant the widening follows from the mixture; what the projection 
 national AMIS cycles (scripts/2_evidence/05) show whether it has been widening: reported in paper_numbers, not
 plotted.
 
-Fig. 5   Primary states combined (MSM-weighted, per draw, each draw's own r): AHS among all men and among PrEP
+Fig. S   Primary states combined (MSM-weighted, per draw, each draw's own r): AHS among all men and among PrEP
          non-users, 2017-18 to 2023-24 from the observed inputs (wording-adjusted) and projected to 2036 without
          intervention, against PrEP use; the reference (no PrEP -> AHS feedback). Medians across draws; the
-         other feedback values and the AHS-halved scenario are in fig5_nonusers_projected.csv (and paper_numbers).
+         other feedback values and the AHS-halved scenario are in figS_nonusers_projected.csv (and paper_numbers).
 
-Outputs: results/paper/main/fig5_nonusers.{png,pdf}; in results/paper/source_data/, fig5_nonusers_observed.csv
-(national AMIS, by cycle) and fig5_nonusers_projected.csv (by run, year and measure: median and intervals).
+Outputs: results/paper/supplement/figS_nonusers.{png,pdf}; in results/paper/source_data/, figS_nonusers_observed.csv
+(national AMIS, by cycle) and figS_nonusers_projected.csv (by run, year and measure: median and intervals).
 """
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ from config.projection import N_SAMPLES, SEED  # noqa: E402
 from reporting import sources, style  # noqa: E402
 from reporting.summaries import interval, primary_states  # noqa: E402
 
-MAIN, DATA = sources.MAIN, sources.SOURCE_DATA
+SUPPLEMENT, DATA = sources.SUPPLEMENT, sources.SOURCE_DATA
 OBSERVED = sources.RESULTS / "02_inputs/ahs_among_nonusers.csv"
 START_YEAR = 2024
 PERIOD_LABELS = {2018: "2017–18", 2020: "2019–20", 2022: "2021–22", 2024: "2023–24"}
@@ -115,10 +115,10 @@ def figure(proj: pd.DataFrame) -> plt.Figure:
 
 def main() -> None:
     DATA.mkdir(parents=True, exist_ok=True)
-    pd.read_csv(OBSERVED).to_csv(DATA / "fig5_nonusers_observed.csv", index=False)
+    pd.read_csv(OBSERVED).to_csv(DATA / "figS_nonusers_observed.csv", index=False)
     proj = projected()
-    proj.to_csv(DATA / "fig5_nonusers_projected.csv", index=False)
-    style.save(figure(proj), MAIN / "fig5_nonusers")
+    proj.to_csv(DATA / "figS_nonusers_projected.csv", index=False)
+    style.save(figure(proj), SUPPLEMENT / "figS_nonusers")
     t = proj[proj["year"].isin([2018, 2024, 2036])].pivot_table(index=["run", "year"], columns="measure", values="median", sort=False)
     print(t.round(2).to_string())
 

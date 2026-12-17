@@ -2,10 +2,10 @@
 """Supplement: model specification table, dynamic-model fit and epidemic-model calibration.
 
 Table S  Model specification, as fitted (pipeline/dynamic_fit.py specification and model_structure): centred-logit
-         references, state anchoring, drift and persistence priors, the estimated pathways and their priors, the
+         references, state anchoring, drift and persistence regularization, the estimated pathways and their regularization, the
          PrEP mixture (prevalence ratio, ceilings, feedback values), optimization and geographic shrinkage
          settings (config/, results/02_inputs/).
-Fig. S   Pathway structure: the pathways estimated in the transition matrix by sign constraint and prior tier,
+Fig. S   Pathway structure: the pathways estimated in the transition matrix by sign constraint and regularization tier,
          persistence and drift, with AHS -> PrEP (the mixture, prevalence ratio r) and PrEP -> AHS (the held
          feedback b) highlighted. A draft for the author's figure.
 Fig. S   Dynamic-model fit (reference, no feedback): observed state-period values (2020, 2022, 2024) against
@@ -76,25 +76,25 @@ def specification_table() -> pd.DataFrame:
         if not fit.drift_enabled[i]:
             rows.append(("Drift", LABELS[v], "Fixed at 0", ""))
         elif i == prep:
-            rows.append(("Drift prior (centre, scale)", LABELS[v], f"{fit.drift_mean[i]:.2f}, {fit.drift_tau[i]:.2f}",
+            rows.append(("Drift regularization (center, scale)", LABELS[v], f"{fit.drift_mean[i]:.2f}, {fit.drift_tau[i]:.2f}",
                          "Growth rate of logit(P0 / ceiling) per step: random-effects mean of the observed state slopes "
                          "(scripts/2_evidence/04)"))
         else:
-            rows.append(("Drift prior (centre, scale)", LABELS[v], f"{fit.drift_mean[i]:.2f}, {fit.drift_tau[i]:.2f}",
+            rows.append(("Drift regularization (center, scale)", LABELS[v], f"{fit.drift_mean[i]:.2f}, {fit.drift_tau[i]:.2f}",
                          variables.loc[v, "drift_note"]))
     diagonal = pd.read_csv(CONFIG / "dynamic_persistence_priors.csv").set_index("variable")
     for i, v in enumerate(v_names):
         if i == prep:
             rows.append(("Persistence", LABELS[v], "Held at 1", "Logistic diffusion of P0 toward the ceiling; no inputs"))
         elif np.isfinite(fit.prior_mean[i, i]):
-            rows.append(("Persistence prior (centre, scale)", LABELS[v], f"{fit.prior_mean[i, i]:.2f}, {fit.prior_tau[i, i]:.2f}",
+            rows.append(("Persistence regularization (center, scale)", LABELS[v], f"{fit.prior_mean[i, i]:.2f}, {fit.prior_tau[i, i]:.2f}",
                          diagonal.loc[v, "evidence_note"] if v in diagonal.index else ""))
     pathways = pd.read_csv(CONFIG / "dynamic_pathway_priors.csv")
     for _, r in pathways.iterrows():
         if not M[v_names.index(r.target), v_names.index(r.source)]:
             continue                      # the PrEP row and PrEP -> AHS are not in J (the mixture and the feedback)
         sign = {"1": "non-negative", "-1": "non-positive", "both": "either sign"}[str(r.sign)]
-        rows.append((f"Pathway prior, {r.evidence_tier} (centre, scale)", f"{LABELS[r.source]} -> {LABELS[r.target]}",
+        rows.append((f"Pathway regularization, {r.evidence_tier} (center, scale)", f"{LABELS[r.source]} -> {LABELS[r.target]}",
                      f"{r.prior_mean:+.2f}, {r.prior_tau:.1f}", sign))
     ev = pd.read_csv(sources.AHS_PREP_EVIDENCE).set_index("state").loc["POOLED"]
     ceilings = pd.read_csv(sources.RESULTS / "02_inputs/prep_ceiling.csv").set_index("unit_id")["ceiling"]
@@ -164,7 +164,7 @@ def pathway_notes(v_names, fit) -> dict[str, str]:
 
 def pathway_figure() -> plt.Figure:
     """The pathways estimated in J (config/dynamic_pathway_priors.csv, masked as fitted): colour = sign
-    constraint, line style = prior tier; persistence and drift noted in the boxes; AHS -> PrEP (mixture) and
+    constraint, line style = regularization tier; persistence and drift noted in the boxes; AHS -> PrEP (mixture) and
     PrEP -> AHS (held feedback), which are outside J, highlighted."""
     style.apply()
     v_names, fit, M = fitted_settings()
@@ -205,13 +205,13 @@ def pathway_figure() -> plt.Figure:
     h = [plt.Line2D([], [], color=PATHWAY_SIGN["1"], lw=1.6, label="Positive"),
          plt.Line2D([], [], color=PATHWAY_SIGN["-1"], lw=1.6, label="Negative"),
          plt.Line2D([], [], color=PATHWAY_SIGN["both"], lw=1.6, label="Either sign"),
-         plt.Line2D([], [], color=style.INK, **PATHWAY_TIER["strong"], label="Strong prior"),
-         plt.Line2D([], [], color=style.INK, **PATHWAY_TIER["moderate"], label="Moderate prior"),
-         plt.Line2D([], [], color=style.INK, **PATHWAY_TIER["weak"], label="Weak prior")]
+         plt.Line2D([], [], color=style.INK, **PATHWAY_TIER["strong"], label="Stronger regularization"),
+         plt.Line2D([], [], color=style.INK, **PATHWAY_TIER["moderate"], label="Moderate regularization"),
+         plt.Line2D([], [], color=style.INK, **PATHWAY_TIER["weak"], label="Weaker regularization")]
     fig.legend(handles=h, loc="lower center", ncol=6, fontsize=style.FONT, bbox_to_anchor=(0.5, 0.0), handlelength=2.4)
     fig.legend(handles=[plt.Line2D([], [], color="#F0E442", alpha=0.6, lw=7)],
-               labels=["Outside the transition matrix: AHS → PrEP through the mixture (prevalence ratio r); "
-                       "PrEP → AHS the held feedback b."],
+               labels=["Outside the transition matrix: anticipated healthcare stigma → PrEP through the mixture "
+                       "(prevalence ratio r); PrEP → anticipated healthcare stigma through the fixed feedback b."],
                loc="lower center", fontsize=style.FONT, bbox_to_anchor=(0.5, -0.045), handlelength=2.4)
     return fig
 
@@ -234,6 +234,13 @@ def dynamic_fit() -> pd.DataFrame:
         for u in range(X.shape[1]):
             offset[d, u, ahs] = feedback_input(obs[d, u, prep], obs[d, u, prep], b)
     fitted_logit = np.einsum("duij,dujt->duit", J, X[..., :-1]) + drift[..., None] + offset[..., :-1] + anchor[..., None]
+    if "sem_prep_pathways_population" in z.files and bool(z["sem_prep_pathways_population"]):
+        # pathways from PrEP act on population PrEP (models/dynamic/mixture.step_input)
+        lp = logit(np.clip(obs[:, :, prep], LOGIT_EPS, 1 - LOGIT_EPS), LOGIT_EPS)
+        shift = lp - lp.mean(-1, keepdims=True) - X[:, :, prep]                               # draws x units x T
+        col = np.array(J[..., prep], dtype=float)                                             # draws x units x m
+        col[..., prep] = 0.0
+        fitted_logit += col[..., None] * shift[:, :, None, :-1]
     fitted = inverse_logit(fitted_logit)
     fitted[:, :, prep] = ceiling[None, :, None] * fitted[:, :, prep] * (1 - fitted[:, :, ahs] * (1 - ratio[..., None]))
     obs = np.clip(obs, LOGIT_EPS, 1 - LOGIT_EPS)

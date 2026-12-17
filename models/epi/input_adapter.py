@@ -21,7 +21,7 @@ def epi_inputs_from_dynamic(
 ) -> EpiInputs:
     """Epidemic-model inputs from a projected dynamic-model trajectory and the CDC stocks.
 
-    Testing is the projected past-year HIV testing probability (hivtest12), as in the calibration. CDC stocks
+    Testing is the projected HIV testing frequency (hivtest12: tests in the past two years, capped at four, / 4), as in the calibration. CDC stocks
     (PrEP-eligible and not virally suppressed) are interpolated within the CDC
     years and held at the last observed year beyond them.
     """

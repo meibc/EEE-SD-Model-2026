@@ -2,13 +2,17 @@
 
 The model itself (PrEP mixture, logistic diffusion toward each state's ceiling, feedback outside J) is described
 in pipeline/dynamic_fit.py. Naming: "primary" is always the current model; a replaced model takes the next
-version number (v2 was the previous one; its results are archived in results/archive/v2).
+version number (v3, archived in results/archive/v3, is the previous one: the same model except that the pathways
+from PrEP in J acted on P0 / ceiling; v2 is in results/archive/v2).
 Keys:
     feedback           PrEP -> AHS feedback b (every specification): each year AHS (centred logit) moves by b x
                        the centred logit of population PrEP
     shrinkage_off      geographic shrinkage weights set to 0 (config/shrinkage.py)
     persistence_shift  persistence prior means shifted (every measure with a prior), capped at PERSISTENCE_CAP
     evidence           "all_years": AHS-PrEP prevalence ratio from all AMIS cycles (both AHS wordings)
+    prep_pathways      default "population": the pathways from PrEP in J act on population PrEP P (so changes in
+                       AHS or r reach HIV testing and condomless sex); "model": on the PrEP coordinate P0 / ceiling
+                       (v3)
 """
 
 PERSISTENCE_CAP = 0.98
@@ -32,4 +36,9 @@ SPECIFICATIONS = {
     "persistence_low": {"feedback": 0.0, "persistence_shift": -0.10},
     "persistence_high": {"feedback": 0.0, "persistence_shift": 0.10},
     "no_hierarchy": {"feedback": 0.0, "shrinkage_off": True},
+    # The same changes at feedback -0.075: does the strategy comparison (services ahead) hold?
+    "evidence_all_years_fb_neg075": {"feedback": -0.075, "evidence": "all_years"},
+    "persistence_low_fb_neg075": {"feedback": -0.075, "persistence_shift": -0.10},
+    "persistence_high_fb_neg075": {"feedback": -0.075, "persistence_shift": 0.10},
+    "no_hierarchy_fb_neg075": {"feedback": -0.075, "shrinkage_off": True},
 }

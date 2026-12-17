@@ -38,16 +38,21 @@ PRIMARY=results/03_fits/primary
 PRIMARY_SPECS="primary_fb_neg075 primary_fb_0 primary_fb_pos15 primary_fb_pos30"   # primary model, one fit per PrEP -> AHS feedback value (main set -0.075, 0, +0.15; supplement +0.30)
 SENS=results/05_sensitivity/specifications
 SENS_SPECS="evidence_all_years persistence_low persistence_high no_hierarchy"         # primary_fb_0 with one change
+SENS_NEG_SPECS="evidence_all_years_fb_neg075 persistence_low_fb_neg075 persistence_high_fb_neg075 no_hierarchy_fb_neg075"   # the same changes at feedback -0.075 (strategy comparison only)
+DOSE_SPECS="primary_fb_neg075 primary_fb_0 primary_fb_pos15"                          # dose-response (config/interventions.py DOSE_SCENARIOS)
 UNADJ_SPEC=unadjusted_fb_pos45                                                        # supplement: no AHS wording adjustment
 UNADJ_INPUTS=$IN/state_inputs_ahs_unadjusted.npz
 
 has() { [[ " $STAGES " == *" $1 "* ]]; }
 step() { echo "[$(date +%H:%M:%S)] $1"; }
-# Run commands given as "logname|command" lines in parallel; stop if any fails.
+# Run commands given as "logname|command" lines in parallel, at most MAX_JOBS at a time (default 3: each scenario
+# run holds its draws in memory, and 16 at once exhausted 16 GB); stop if any fails.
+MAX_JOBS=${MAX_JOBS:-3}
 run_parallel() {
   local pids=() names=() status=0
   while IFS='|' read -r name cmd; do
     [ -z "$name" ] && continue
+    while [ "$(jobs -rp | wc -l)" -ge "$MAX_JOBS" ]; do sleep 5; done
     bash -c "$cmd" > "$LOG/$name.log" 2>&1 & pids+=($!); names+=("$name")
   done
   for i in "${!pids[@]}"; do
@@ -104,7 +109,7 @@ if has model; then
   FIT="$PY scripts/3_model/03_fit_dynamic_model.py --force ${FIT_DRAWS:+--n-draws $FIT_DRAWS}"
   {
     for s in $PRIMARY_SPECS; do echo "fit_$s|$FIT --specifications $s --output-dir $PRIMARY"; done
-    for s in $SENS_SPECS; do echo "fit_$s|$FIT --specifications $s --output-dir $SENS"; done
+    for s in $SENS_SPECS $SENS_NEG_SPECS; do echo "fit_$s|$FIT --specifications $s --output-dir $SENS"; done
     echo "fit_$UNADJ_SPEC|$FIT --specifications $UNADJ_SPEC --output-dir $SENS --input-draws $UNADJ_INPUTS"
   } | run_parallel
   $PY - <<'EOF2'
@@ -122,7 +127,7 @@ EOF2
   for s in $PRIMARY_SPECS; do
     $BUNDLE --fit $PRIMARY/fits/$s.npz --output $PRIMARY/bundles/$s.npz >> "$LOG/model_04_bundle.log" 2>&1
   done
-  for s in $SENS_SPECS; do
+  for s in $SENS_SPECS $SENS_NEG_SPECS; do
     $BUNDLE --fit $SENS/fits/$s.npz --output $SENS/bundles/$s.npz >> "$LOG/model_04_bundle.log" 2>&1
   done
   $BUNDLE --fit $SENS/fits/$UNADJ_SPEC.npz --input-draws $UNADJ_INPUTS --output $SENS/bundles/$UNADJ_SPEC.npz \
@@ -139,12 +144,19 @@ EOF2
     for s in $SENS_SPECS $UNADJ_SPEC; do
       echo "scen_$s|$RUN $SCEN --standardized-input-path $SENS/bundles/$s.npz --output-dir $SENS/scenarios/$s"
     done
+    for s in $SENS_NEG_SPECS; do
+      echo "scen_$s|$RUN --scenario halve_ahs --scenario resilient_services --intervention-duration-steps 1 --standardized-input-path $SENS/bundles/$s.npz --output-dir $SENS/scenarios/$s"
+    done
+    DOSE=$($PY -c "from config.interventions import DOSE_SCENARIOS; print(' '.join('--scenario ' + s for s in DOSE_SCENARIOS))")
+    for s in $DOSE_SPECS; do
+      echo "dose_$s|$RUN $DOSE --intervention-duration-steps 1 --standardized-input-path $PRIMARY/bundles/$s.npz --output-dir results/04_scenarios/dose_response/$s"
+    done
   } | run_parallel
 fi
 
 if has results; then
   step "results"
-  for f in fig1_framework fig2_trajectories fig3_projections table1_fig4_ahs_reduction tableS_sensitivity figS_coevolution fig5_nonusers supplement; do
+  for f in fig1_framework fig2_trajectories fig3_projections table1_fig4_ahs_reduction tableS_sensitivity figS_coevolution figS_nonusers figS_dose_response supplement supplementary_data; do
     $PY scripts/4_results/$f.py > "$LOG/results_$f.log" 2>&1
   done
 fi

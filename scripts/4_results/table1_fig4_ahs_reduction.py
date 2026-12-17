@@ -9,11 +9,13 @@ Table 1  Pooled over the primary states: infections averted 2025-2036 (number an
          or below its 2024 level, stigma-resilient services (half the PrEP gap for men with AHS closed, AHS
          unchanged), a PrEP stall (PrEP use among men without AHS held at its 2024 level) and a worsening stigma
          climate (general social and family stigma raised by a sustained 2022-sized rise).
-Fig. 4   Where halving AHS helps most, and why, by state: (A) infections averted per 100,000 MSM per year,
-         2025-2036, each feedback value, median and middle 50% of draws, states ordered by the reference;
-         (B) the same (no feedback) against the reduction in AHS by 2036 (percentage points), shaded by baseline
-         infections per 100,000 MSM per year; every state labelled.
-Fig. S   Breakdown of Fig. 4A by state (2025-2036): (A) infections averted per 100,000 MSM per year;
+Fig. 4   Where halving AHS helps most, and why: HIV infections averted per 100,000 MSM per year, 2025-2036, against
+         the reduction in AHS by 2036 (percentage points), by state, one panel per feedback value (each with its own
+         axis ranges), shaded by baseline HIV infections per 100,000 MSM per year; every state labelled. (Until
+         2026-12-10 Fig. 4 had two panels: A, now figS_state_effects, and B, the no-feedback panel only.)
+Fig. S   (figS_state_effects) HIV infections averted per 100,000 MSM per year by state, each feedback value, median
+         and middle 50% of draws, states ordered by the reference.
+Fig. S   Breakdown of figS_state_effects by state (2025-2036): (A) infections averted per 100,000 MSM per year;
          (B) baseline infections per 100,000 MSM per year; (C) AHS percentage points removed by halving
          (2036); (D) PrEP gain (percentage points, 2036) per AHS point removed. Per draw,
          A = B x C x D x infections averted per PrEP point, the last nearly constant across states. A and C
@@ -25,7 +27,7 @@ Table S  By state and feedback value, halving AHS: change in 2036 incidence (%) 
          (inputs/msm_state_population.csv) x 12 years.
 
 Outputs: results/paper/main/: table1_effects.csv, fig4_state_effects.{png,pdf}. results/paper/supplement/:
-figS_state_breakdown.{png,pdf}, tableS_state_effects.csv. results/paper/source_data/:
+figS_state_effects.{png,pdf}, figS_state_breakdown.{png,pdf}, tableS_state_effects.csv. results/paper/source_data/:
 fig4_state_breakdown.csv (all measures and factors, median, interquartile range and 95% interval);
 fig4_variance_shares.csv (share of the across-state variance in log rate attributable to each factor);
 projected_ahs_by_state.csv; ahs_prep_association.csv.
@@ -82,8 +84,10 @@ def association() -> pd.DataFrame:
 
 
 YEARS = END_YEAR - 2024    # projection years 2025-2036
-FACTORS = {"rate": "Infections averted per 100,000 MSM per year", "burden": "Baseline infections per 100,000 MSM per year",
-           "gap": "AHS points removed by halving", "prep_per_point": "PrEP gain per AHS point removed"}
+FACTORS = {"rate": "HIV infections averted per 100,000 MSM per year",
+           "burden": "Baseline HIV infections per 100,000 MSM per year",
+           "gap": "Anticipated healthcare stigma points removed by halving",
+           "prep_per_point": "PrEP gain per anticipated healthcare stigma point removed"}
 
 
 def state_draws(path: Path, scenario: str = "halve_ahs") -> pd.DataFrame:
@@ -146,15 +150,52 @@ def variance_shares(table: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(out)
 
 
+RATE_LABEL = "HIV infections averted per\n100,000 MSM per year"
+BURDEN_LABEL = "Baseline HIV infections per 100,000 MSM per year"
+
+
 def state_effects_figure(table: pd.DataFrame) -> plt.Figure:
-    """A: infections averted per 100,000 MSM per year by state (states along x, most first), each feedback value,
-    median and middle 50% of draws; B: the same (no feedback) against the reduction in AHS by 2036, shaded by
-    baseline infections per 100,000 MSM per year, every state labelled."""
+    """Fig. 4: HIV infections averted per 100,000 MSM per year from halving anticipated healthcare stigma against
+    the reduction in it by 2036 (percentage points), by state, one panel per feedback value; shaded by baseline HIV
+    infections per 100,000 MSM per year (one shading scale for all panels). Each panel has its own axis ranges
+    (shared axes crowd the -0.075 panel into a corner); magnitudes across feedback values are compared in Fig. 3.
+    Every state labelled."""
+    style.apply()
+    q = {p: table.loc[p].unstack("measure")["median"] for p in FEEDBACK}
+    allm = pd.concat(q.values())
+    cmap = LinearSegmentedColormap.from_list("burden", ["#d9d9d9", style.INK])
+    norm = Normalize(allm["burden"].min(), allm["burden"].max())
+    fig, axes = plt.subplots(len(FEEDBACK), 1, figsize=(style.WIDTH, 8.6))
+    fig.subplots_adjust(left=0.1, right=0.98, top=0.97, bottom=0.06, hspace=0.32)
+    for k, (ax, p) in enumerate(zip(axes, FEEDBACK)):
+        m = q[p]
+        ax.scatter(m["gap"], m["rate"], c=cmap(norm(m["burden"])), marker="o", s=34, edgecolor=style.OBSERVED, lw=0.7,
+                   zorder=3)
+        xmax, ymax = 1.08 * m["gap"].max(), 1.1 * m["rate"].max()
+        ax.set_xlim(0, xmax)
+        ax.set_ylim(-0.08 * ymax, ymax)                # room below zero for labels
+        ax.yaxis.set_major_locator(plt.MultipleLocator(5 if ymax < 30 else 10))
+        ax.spines["left"].set_bounds(0, ax.get_yticks()[ax.get_yticks() <= ymax].max())
+        shared = {s: t for s, t in SHARED_LABELS.get(p, {}).items()}
+        labels = m.drop(index=list(shared.values()))
+        label_all(ax, labels["gap"].to_numpy(), labels["rate"].to_numpy(),
+                  [f"{s}, {shared[s]}" if s in shared else s for s in labels.index])
+        ax.set_ylabel(RATE_LABEL)
+        ax.set_title(f"{'abc'[k]}  {style.LABELS[p]}", loc="left", fontweight="bold")
+    axes[-1].set_xlabel(f"Reduction in anticipated healthcare stigma by {END_YEAR} (percentage points)")
+    cax = axes[0].inset_axes([0.06, 0.8, 0.32, 0.05])                  # the empty upper left of panel a
+    cb = fig.colorbar(plt.cm.ScalarMappable(cmap=cmap, norm=norm), cax=cax, orientation="horizontal")
+    cb.set_label(BURDEN_LABEL, labelpad=2)
+    cb.ax.xaxis.set_label_position("top")
+    return fig
+
+
+def state_rates_figure(table: pd.DataFrame) -> plt.Figure:
+    """Supplement (Fig. 4A until 2026-12-10): HIV infections averted per 100,000 MSM per year by state (states
+    along x, most first), each feedback value, median and middle 50% of draws."""
     style.apply()
     q = {p: table.loc[p].unstack("measure") for p in FEEDBACK}
-    fig = plt.figure(figsize=(style.WIDTH, 6.4))
-    gs = fig.add_gridspec(2, 1, height_ratios=[0.8, 1], hspace=0.3)
-    a = fig.add_subplot(gs[0])
+    fig, a = plt.subplots(figsize=(style.WIDTH, 2.9))
     order = list(q[REFERENCE]["median"]["rate"].sort_values(ascending=False).index)
     x = np.arange(len(order))
     for p, dx in zip(FEEDBACK, offsets(len(FEEDBACK))):
@@ -167,37 +208,15 @@ def state_effects_figure(table: pd.DataFrame) -> plt.Figure:
     a.set_ylim(0, None)
     a.grid(axis="x", visible=False)
     a.tick_params(axis="x", length=0)
-    a.set_ylabel("Infections averted per\n100,000 MSM per year")
-    a.set_title("a  Infections averted by state", loc="left", fontweight="bold")
+    a.set_ylabel(RATE_LABEL)
     handles = [plt.Line2D([], [], color=style.COLORS[p], marker=style.MARKERS[p], ls="", ms=5) for p in FEEDBACK]
     handles += [plt.Line2D([], [], color=style.MUTED, lw=2.0, alpha=0.5)]
     a.legend(handles, [style.LABELS[p] for p in FEEDBACK] + ["Middle 50% of draws"], loc="upper right",
-             title="PrEP→AHS feedback", title_fontsize=style.FONT, alignment="left")
-
-    m = q[REFERENCE]["median"]
-    cmap = LinearSegmentedColormap.from_list("burden", ["#d9d9d9", style.INK])
-    norm = Normalize(m["burden"].min(), m["burden"].max())
-    b = fig.add_subplot(gs[1])
-    b.scatter(m["gap"], m["rate"], c=cmap(norm(m["burden"])), marker="o", s=40, edgecolor=style.OBSERVED, lw=0.7, zorder=3)
-    b.set_xlim(0, 1.08 * m["gap"].max())
-    b.set_ylim(-1.5, 1.1 * m["rate"].max())                  # room below zero for labels
-    b.spines["left"].set_bounds(0, 25)
-    b.set_yticks(range(0, 26, 5))
-    labels = m.drop(index=list(SHARED_LABELS.values()))           # states on the same spot share one label
-    label_all(b, labels["gap"].to_numpy(), labels["rate"].to_numpy(),
-              [f"{s}, {SHARED_LABELS[s]}" if s in SHARED_LABELS else s for s in labels.index], fixed=FIXED_LABELS)
-    b.set_xlabel(f"Reduction in AHS by {END_YEAR} (percentage points)")
-    b.set_ylabel("Infections averted per\n100,000 MSM per year")
-    b.set_title("b  Infections averted by AHS reduction and baseline incidence (no feedback)", loc="left", fontweight="bold")
-    cax = b.inset_axes([0.09, 0.80, 0.3, 0.045])                       # the empty upper left
-    cb = fig.colorbar(plt.cm.ScalarMappable(cmap=cmap, norm=norm), cax=cax, orientation="horizontal")
-    cb.set_label("Baseline infections per 100,000 MSM per year", labelpad=2)
-    cb.ax.xaxis.set_label_position("top")
+             title=style.FEEDBACK_TITLE, title_fontsize=style.FONT, alignment="left")
     return fig
 
 
-SHARED_LABELS = {"MO": "WA"}      # Fig. 4B: WA sits on MO (within 0.1 on both axes), labelled together
-FIXED_LABELS: dict[str, tuple[float, float]] = {}   # hand-set label offsets (points) for crowded states in Fig. 4B
+SHARED_LABELS: dict[str, dict[str, str]] = {"0": {"MO": "WA"}}   # Fig. 4: states on the same spot share one label
 
 
 LABEL_POSITIONS = [(5, 0), (-5, 0), (0, 6), (0, -6), (5, 5), (-5, 5), (5, -5), (-5, -5),
@@ -253,8 +272,10 @@ def breakdown_figure(table: pd.DataFrame) -> plt.Figure:
     order = list(q[REFERENCE]["median"]["rate"].sort_values(ascending=False).index)
     y = np.arange(len(order))
     fig, axes = plt.subplots(1, 4, figsize=(style.WIDTH, 6.0), sharey=True, gridspec_kw={"width_ratios": [1.5, 0.9, 1.2, 0.9], "wspace": 0.22})
-    panels = [("rate", "a  Infections averted\nper 100,000 MSM\nper year", True), ("burden", "b  Baseline\ninfections per\n100,000 MSM/year", False),
-              ("gap", "c  AHS points\nremoved by\nhalving", True), ("prep_per_point", "d  PrEP gain\nper AHS point\nremoved", False)]
+    panels = [("rate", "a  HIV infections\naverted per\n100,000 MSM\nper year", True),
+              ("burden", "b  Baseline HIV\ninfections per\n100,000 MSM\nper year", False),
+              ("gap", "c  Anticipated\nhealthcare stigma\npoints removed\nby halving", True),
+              ("prep_per_point", "d  PrEP gain per\nanticipated\nhealthcare stigma\npoint removed", False)]
     for ax, (col, title, both) in zip(axes, panels):
         runs = zip(FEEDBACK, offsets(len(FEEDBACK))) if both else ((REFERENCE, 0.0),)
         for feedback, dy in runs:
@@ -273,7 +294,7 @@ def breakdown_figure(table: pd.DataFrame) -> plt.Figure:
     handles = [plt.Line2D([], [], color=style.COLORS[p], marker=style.MARKERS[p], ls="", ms=5) for p in FEEDBACK]
     handles += [plt.Line2D([], [], color=style.MUTED, lw=2.2, alpha=0.5)]
     fig.legend(handles, [style.LABELS[p] for p in FEEDBACK] + ["Middle 50% of draws"],
-               title="PrEP→AHS feedback (b, d: no feedback only)", title_fontsize=style.FONT, loc="lower center", ncol=4, fontsize=style.FONT, bbox_to_anchor=(0.5, -0.04))
+               title=f"{style.FEEDBACK_TITLE} (b, d: no feedback only)", title_fontsize=style.FONT, loc="lower center", ncol=4, fontsize=style.FONT, bbox_to_anchor=(0.5, -0.04))
     return fig
 
 
@@ -288,6 +309,7 @@ def main() -> None:
     shares = variance_shares(table)
     shares.to_csv(DATA / "fig4_variance_shares.csv", index_label="factor")
     style.save(state_effects_figure(table), MAIN / "fig4_state_effects")
+    style.save(state_rates_figure(table), SUPPLEMENT / "figS_state_effects")
     style.save(breakdown_figure(table), SUPPLEMENT / "figS_state_breakdown")
     projected = projected_ahs()
     projected.to_csv(DATA / "projected_ahs_by_state.csv")

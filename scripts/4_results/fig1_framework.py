@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Modelling framework (Fig. 1).
+"""Modelling framework (supplementary figure; Fig. 1 until 2026-12-10).
 
 Left to right: (1) data: AMIS survey estimates by state (survey weights, respondent bootstrap and the AHS
 wording adjustment are processing steps, described in the caption) and CDC HIV surveillance by state; (2) the prevention-system model: eight measures evolving
@@ -13,7 +13,7 @@ model blue, HIV epidemic model purple), measures and outcomes (white boxes insid
 scenario analysis (2025-2036, each scenario against no intervention, at three feedback values). The full pathway structure is in the supplement (figS_pathways,
 scripts/4_results/supplement.py).
 
-Outputs: results/paper/main/fig1_framework.{png,pdf}.
+Outputs: results/paper/supplement/figS_framework.{png,pdf}.
 """
 
 from __future__ import annotations
@@ -85,18 +85,18 @@ def figure() -> plt.Figure:
     ahs, prep = (x + 3, 39, 19, 14), (x + w - 22, 39, 19, 14)
     gss = (x + 3, 65.5, 30, 7.8)
     box(ax, *gss, "General social and\nfamily stigma", MEASURE)
-    box(ax, *ahs, "Anticipated\nhealthcare\nstigma (AHS)", KEY, bold=True, lw=1.1)
+    box(ax, *ahs, "Anticipated\nhealthcare\nstigma", KEY, bold=True, lw=1.1)
     box(ax, *prep, "PrEP use", KEY, bold=True, lw=1.1)
     ax_l, ax_r = ahs[0] + 4, prep[0] + prep[2] - 4          # vertical arrows at the outer edges, clear of the labels
     arrow(ax, (ax_l, gss[1]), (ax_l, ahs[1] + ahs[3]))
     l, r = ahs[0] + ahs[2], prep[0]
     arrow(ax, (l, 49.5), (r, 49.5), rad=-0.35, color=style.BLUE, lw=1.2)
     arrow(ax, (r, 42.5), (l, 42.5), rad=-0.35, color=style.BLUE, lw=1.2)
-    ax.text(x + w / 2 + 3, 54.6, "lower PrEP use\namong men with AHS (r)", ha="center", va="bottom",
-            fontsize=style.FONT, linespacing=1.15)
-    ax.text(x + w / 2, 35.6, "PrEP→AHS feedback (b):\n−0.075, 0, +0.15", ha="center", va="top", fontsize=style.FONT,
-            linespacing=1.15)
-    other = (x + 4, 19.5, w - 8, 9.5)
+    ax.text(x + w / 2 + 3, 54.6, "lower PrEP use among men with\nanticipated healthcare stigma (r)", ha="center",
+            va="bottom", fontsize=style.FONT, linespacing=1.15)
+    ax.text(x + w / 2 + 0.5, 37.2, "feedback (b) from PrEP to\nanticipated healthcare stigma:\n−0.075, 0, +0.15",
+            ha="center", va="top", fontsize=style.FONT, linespacing=1.15)
+    other = (x + 4, 18.0, w - 8, 8.6)
     box(ax, *other, "Disclosure, provider visits,\nHIV testing, condomless sex", MEASURE)
     arrow(ax, (ax_l, ahs[1]), (ax_l, other[1] + other[3]))
     arrow(ax, (ax_r, other[1] + other[3]), (ax_r, prep[1]))
@@ -108,13 +108,13 @@ def figure() -> plt.Figure:
     container(ax, x, low, w, high - low, EPI)
     inputs, outcomes = (x + 2.5, 39, w - 5, 15), (x + 2.5, 19.5, w - 5, 11)
     box(ax, *inputs, "PrEP use,\nHIV testing,\ncondomless sex", MEASURE)
-    box(ax, *outcomes, "New infections\nand diagnoses", MEASURE)
+    box(ax, *outcomes, "New HIV infections\nand diagnoses", MEASURE)
     ax_m = x + 9
     arrow(ax, (ax_m, inputs[1]), (ax_m, outcomes[1] + outcomes[3]))
     ax.text(ax_m + 2, (inputs[1] + outcomes[1] + outcomes[3]) / 2, "HIV\ntransmission", ha="left", va="center",
             fontsize=style.FONT, linespacing=1.15)
     arrow(ax, (prep[0] + prep[2], 46), (inputs[0], 46))             # PrEP use -> inputs
-    arrow(ax, (other[0] + other[2], 24.25), (inputs[0], 41), rad=0.25)   # testing, condomless sex -> inputs
+    arrow(ax, (other[0] + other[2], other[1] + other[3] / 2), (inputs[0], 41), rad=0.25)   # testing, condomless sex -> inputs
     # CDC surveillance -> calibration: along the bottom, up, into the epidemic model
     cx = x - 3.5
     ax.plot([c1[0] + c1[1], cx, cx], [bottom + 6.5, bottom + 6.5, 25], color=style.OBSERVED, lw=1.0)
@@ -125,7 +125,8 @@ def figure() -> plt.Figure:
     # scenario analysis: the fitted, coupled models are used to run the interventions (years in the caption)
     x, w = c4
     header(ax, x, w, "Scenario analysis", SCENARIO[1])
-    labels = ("Halve AHS", "Hold AHS at its\n2024 level", "Stigma-resilient\nservices")
+    labels = ("Halve anticipated\nhealthcare stigma", "Hold anticipated\nhealthcare stigma\nat its 2024 level",
+              "Stigma-resilient\nservices")
     for y, label in zip((53, 41, 29), labels):
         box(ax, x, y, w, 10.5, label, SCENARIO)
     arrow(ax, (c3[0] + c3[1], 46.25), (x, 46.25))
@@ -133,7 +134,7 @@ def figure() -> plt.Figure:
 
 
 def main() -> None:
-    style.save(figure(), sources.MAIN / "fig1_framework")
+    style.save(figure(), sources.SUPPLEMENT / "figS_framework")
 
 
 if __name__ == "__main__":

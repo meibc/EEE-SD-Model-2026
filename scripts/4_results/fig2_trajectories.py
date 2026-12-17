@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Results, section 1: observed stigma and prevention trajectories (Fig. 2).
+"""Results, section 1: observed stigma and prevention trajectories (Fig. 1; Fig. 2 until 2026-12-10).
 
-Fig. 2   National trends in the eight modeled measures by AMIS cycle, 2017-2024 (national weights,
+Fig. 1   National trends in the eight modeled measures by AMIS cycle, 2017-2024 (national weights,
          scripts/1_data/07; survey-weighted 95% intervals; scripts/2_evidence/02), one panel per measure, grouped
          as stigma, disclosure and care, and prevention and risk. All panels share one axis (0 to YMAX percent), so
          levels and changes are comparable across measures; the panels are in
@@ -13,7 +13,7 @@ Fig. S   Change 2017-18 to 2023-24 in the eight measures (AHS wording-adjusted, 
          state: state x measure heatmap, cells colored when the 95% interval of the change across
          respondent-bootstrap draws excludes zero and grey otherwise; bottom row the median across states.
 
-Outputs: results/paper/main/fig2_trajectories.{png,pdf}, results/paper/supplement/figS_state_changes.{png,pdf};
+Outputs: results/paper/main/fig1_trajectories.{png,pdf}, results/paper/supplement/figS_state_changes.{png,pdf};
 in results/paper/source_data/, fig2_national.csv (the plotted national series), fig2_state_changes.csv (level in
 2018 and 2024 and the change with its 95% interval, by measure and state) and fig2_summary.csv (across-state median
 and the number of states with an increase, a decrease or no clear change, by measure).
@@ -41,9 +41,9 @@ SHORT_LABELS = {"stigma_ahs": "Anticipated\nhealthcare\nstigma", "stigma_gss": "
 PANEL_TITLES = {"stigma_ahs": "Anticipated\nhealthcare stigma", "stigma_gss": "General\nsocial stigma",
                 "stigma_family": "Family\nstigma", "out_gid": "Disclosure\nto provider",
                 "seehcp": "Provider visit\n(past year)", "risk_behavior": "Condomless sex, partner\nHIV+ or status unknown",
-                "prep_used": "PrEP use\n(past year)", "hivtest12": "HIV testing\n(past year)"}
+                "prep_used": "PrEP use\n(past year)", "hivtest12": "HIV testing\n(tests in 2 years / 4)"}
 GROUPS = [("Stigma", 0, 3), ("Disclosure and care", 3, 5), ("Prevention and risk", 5, 8)]
-YMAX = 90                                 # shared y-axis of every Fig. 2 panel (percent)
+YMAX = 90                                 # shared y-axis of every Fig. 1 panel (percent)
 YEARS = [2017, 2018, 2019, 2021, 2022, 2023, 2024]
 YEAR_LABELS = {2017: "’17", 2019: "’19", 2021: "’21", 2024: "’24"}
 
@@ -55,7 +55,7 @@ NORM = TwoSlopeNorm(0, -25, 25)
 
 
 # =============================================================================
-# Fig. 2: national trends
+# Fig. 1: national trends
 # =============================================================================
 
 def national() -> pd.DataFrame:
@@ -174,7 +174,7 @@ def main() -> None:
     DATA.mkdir(parents=True, exist_ok=True)
     d = national()
     d.to_csv(DATA / "fig2_national.csv")
-    style.save(national_figure(d), MAIN / "fig2_trajectories")
+    style.save(national_figure(d), MAIN / "fig1_trajectories")
     changes = state_changes()
     changes.to_csv(DATA / "fig2_state_changes.csv", index=False)
     summary = summarize(changes)

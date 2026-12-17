@@ -21,6 +21,8 @@ COLORS = {"neg075": GREEN, "0": BLUE, "pos15": VERMILLION}
 MARKERS = {"neg075": "v", "0": "o", "pos15": "^"}
 LABELS = {"neg075": "Feedback (−0.075)", "0": "No feedback", "pos15": "Feedback (+0.15)"}   # meanings in the captions
 SHORT_LABELS = {"neg075": "−0.075", "0": "0", "pos15": "+0.15"}
+# Figure text spells out the stigma measures (no "AHS") and says "HIV infections" (co-author request, 2026-12-10)
+FEEDBACK_TITLE = "PrEP → anticipated healthcare stigma feedback"
 UNADJUSTED = "#CC79A7"       # AHS not adjusted for the 2022 item change (supplement)
 
 MEASURE_LABELS = {

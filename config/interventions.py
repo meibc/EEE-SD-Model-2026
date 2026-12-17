@@ -57,3 +57,18 @@ SCENARIO_CODEBOOK = {
 }
 PAPER_SCENARIOS = ("halve_ahs", "resilient_services", "prep_stall", "ahs_no_worsening", "worsening_climate")
 SUPPLEMENT_SCENARIOS = ()
+
+# Dose-response grid (supplement figure): AHS reduced by 10-100% of its 2024 level, or 10-100% of the PrEP gap
+# for men with AHS (1 - r) closed. The 50% points match halve_ahs and resilient_services.
+DOSE_LEVELS = tuple(range(10, 101, 10))
+for _pct in DOSE_LEVELS:
+    INTERVENTION_CODEBOOK[f"reduce_ahs_{_pct}_from_2024"] = {
+        "var": "stigma_ahs", "delta": -_pct / 100, "effect": "probability_relative_to_last_observed",
+        "label": f"Reduce anticipated healthcare stigma by {_pct}% of its 2024 level"}
+    SCENARIO_CODEBOOK[f"dose_ahs_{_pct}"] = {
+        "intervention_codes": [f"reduce_ahs_{_pct}_from_2024"],
+        "label": f"Anticipated healthcare stigma reduced by {_pct}% of its 2024 level"}
+    SCENARIO_CODEBOOK[f"dose_services_{_pct}"] = {
+        "intervention_codes": [], "ratio_gap_closed": _pct / 100,
+        "label": f"Stigma-resilient services: {_pct}% of the PrEP gap for men with AHS closed"}
+DOSE_SCENARIOS = tuple(f"dose_{kind}_{p}" for kind in ("ahs", "services") for p in DOSE_LEVELS)

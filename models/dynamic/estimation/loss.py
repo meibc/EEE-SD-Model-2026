@@ -22,6 +22,7 @@ def joint_loss(
     drift_prior_mean: np.ndarray | None = None,
     drift_prior_tau: np.ndarray | None = None,
     offset: np.ndarray | None = None,
+    prep_shift: tuple[int, np.ndarray] | None = None,
 ) -> tuple[float, np.ndarray] | tuple[float, np.ndarray, dict[str, float]]:
     """Combined loss and its gradient:
 
@@ -30,7 +31,9 @@ def joint_loss(
     LX: trajectory-with-drift misfit; LJ: shrinkage toward J_ref; L_prior_J / L_prior_c: structural
     (pathway and persistence) and drift priors; L_stab: spectral-radius penalty. ``offset`` (measure x
     period, optional) is a known input added to each step, x(t+1) = J x(t) + c + offset(t): the held
-    PrEP -> AHS feedback acting on population PrEP (pipeline/dynamic_fit.py). The parameter vector is [free J-I
+    PrEP -> AHS feedback acting on population PrEP (pipeline/dynamic_fit.py). ``prep_shift`` (optional; PrEP's row
+    and the per-period prep_pathway_shift) makes the pathways from PrEP act on population PrEP rather than on the
+    PrEP coordinate (models/dynamic/mixture.step_input). The parameter vector is [free J-I
     entries, enabled drift entries]. Weights and the stability threshold (1 - eps)
     come from config/optimization.py; J_ref is None (and wJ 0) for the nation.
     """
@@ -40,7 +43,7 @@ def joint_loss(
     J = _rebuild_J(j_free, M)
     c = _rebuild_drift(c_free, np.asarray(u, dtype=float), drift_enabled)
 
-    LX, gradX, gradc = _mean_drift_loss(J, Xbar, c, offset)
+    LX, gradX, gradc = _mean_drift_loss(J, Xbar, c, offset, prep_shift)
     LJ, gradJ = _shrinkage_loss(J, J_ref)
     L_prior_J, grad_prior_J = _structural_prior_loss(J, structural_prior_mean, structural_prior_tau, M)
     L_prior_c, grad_prior_c = _drift_prior_loss(c_free, drift_enabled, drift_prior_mean, drift_prior_tau)
@@ -84,7 +87,7 @@ def _rebuild_drift(c_free: np.ndarray, u: np.ndarray, drift_enabled: np.ndarray 
     return c
 
 
-def _mean_drift_loss(J, Xbar, c, offset=None) -> tuple[float, np.ndarray, np.ndarray]:
+def _mean_drift_loss(J, Xbar, c, offset=None, prep_shift=None) -> tuple[float, np.ndarray, np.ndarray]:
     m, T = Xbar.shape
     if offset is None:
         offset = np.zeros_like(Xbar)
@@ -93,8 +96,17 @@ def _mean_drift_loss(J, Xbar, c, offset=None) -> tuple[float, np.ndarray, np.nda
     gradc = np.zeros(m, dtype=float)
     for t in range(1, T):
         EX = Xbar[:, t] - J @ Xbar[:, t - 1] - c - offset[:, t - 1]
+        if prep_shift is not None:     # pathways from PrEP act on population PrEP (models/dynamic/mixture.step_input)
+            p, shift = prep_shift
+            col = J[:, p].copy()
+            col[p] = 0.0
+            EX = EX - col * shift[t - 1]
         LX += float(EX @ EX)
         gradX -= 2.0 * np.outer(EX, Xbar[:, t - 1])
+        if prep_shift is not None:
+            g = 2.0 * EX * shift[t - 1]
+            g[p] = 0.0
+            gradX[:, p] -= g
         gradc -= 2.0 * EX
     return LX, gradX, gradc
 

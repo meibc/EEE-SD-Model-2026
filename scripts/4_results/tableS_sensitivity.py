@@ -9,7 +9,10 @@ supplement feedback values (+0.30, the upper end of the range consistent with th
 reference, the prevalence ratio from all AMIS cycles, lower and higher persistence priors and no geographic
 shrinkage (config/specifications.py).
 
-Output: results/paper/supplement/tableS_sensitivity.csv
+Also Supplementary Table S12: for every specification, including the repeats at feedback -0.075, infections
+averted by halving AHS and by stigma-resilient services and their paired difference within each draw.
+
+Outputs: results/paper/supplement/tableS_sensitivity.csv, tableS12_sensitivity_paired.csv
 """
 
 from __future__ import annotations
@@ -22,7 +25,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from reporting import sources  # noqa: E402
-from reporting.summaries import pooled_effect  # noqa: E402
+from reporting.summaries import epi_draws, interval, pooled_effect, primary_states  # noqa: E402
 
 SUPPLEMENT = sources.SUPPLEMENT
 SENS = sources.SENSITIVITY / "scenarios"
@@ -55,6 +58,46 @@ ANALYSES = [
      "Effect from each state's own data alone."),
 ]
 
+# Supplementary Table S12: (specification, feedback label, scenario directory)
+PAIRED = [
+    ("Main", "−0.075", sources.FEEDBACK["neg075"]),
+    ("Main", "0", sources.FEEDBACK["0"]),
+    ("Main", "+0.15", sources.FEEDBACK["pos15"]),
+    ("Stronger feedback", "+0.30", sources.FEEDBACK_POS30),
+    ("Unadjusted AHS", "+0.45", sources.UNADJUSTED_WORDING),
+    ("All-cycle prevalence ratio", "0", SENS / "evidence_all_years"),
+    ("All-cycle prevalence ratio", "−0.075", SENS / "evidence_all_years_fb_neg075"),
+    ("Lower persistence", "0", SENS / "persistence_low"),
+    ("Lower persistence", "−0.075", SENS / "persistence_low_fb_neg075"),
+    ("Higher persistence", "0", SENS / "persistence_high"),
+    ("Higher persistence", "−0.075", SENS / "persistence_high_fb_neg075"),
+    ("No geographic shrinkage", "0", SENS / "no_hierarchy"),
+    ("No geographic shrinkage", "−0.075", SENS / "no_hierarchy_fb_neg075"),
+]
+
+
+def averted_by_draw(scenario_dir: Path) -> pd.DataFrame:
+    """Infections averted 2025-2036 summed over the primary states, per draw (rows) and scenario (columns)."""
+    d = epi_draws(scenario_dir)
+    d = d[d["variable"].eq("incidence_cumulative") & d["unit_id"].isin(primary_states())]
+    d = d[d["year"].eq(d["year"].max())]
+    t = d.groupby(["scenario", "draw"])[["baseline", "scenario_value"]].sum()
+    return (t["baseline"] - t["scenario_value"]).unstack("scenario")
+
+
+def paired_table() -> pd.DataFrame:
+    rows = []
+    for name, feedback, path in PAIRED:
+        a = averted_by_draw(path)
+        row = {"specification": name, "feedback": feedback}
+        for key, values in {"halve": a["halve_ahs"], "services": a["resilient_services"],
+                            "difference": a["halve_ahs"] - a["resilient_services"]}.items():
+            q = interval(values)
+            row.update({f"{key}_median": q["median"], f"{key}_low": q["low"], f"{key}_high": q["high"]})
+        row["share_halving_higher"] = float((a["halve_ahs"] > a["resilient_services"]).mean())
+        rows.append(row)
+    return pd.DataFrame(rows)
+
 
 def main() -> None:
     SUPPLEMENT.mkdir(parents=True, exist_ok=True)
@@ -70,6 +113,9 @@ def main() -> None:
     table.to_csv(SUPPLEMENT / "tableS_sensitivity.csv", index=False)
     print(table[["analysis", "averted", "averted_low", "averted_high", "averted_pct", "incidence_pct",
                  "incidence_pct_low", "incidence_pct_high"]].round(1).to_string(index=False))
+    paired = paired_table()
+    paired.to_csv(SUPPLEMENT / "tableS12_sensitivity_paired.csv", index=False)
+    print(paired.round(0).to_string(index=False))
 
 
 if __name__ == "__main__":

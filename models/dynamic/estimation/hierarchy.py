@@ -8,6 +8,7 @@ import numpy as np
 from config.optimization import OptimConfig
 from config.shrinkage import ShrinkageConfig
 from .jacobian import JacobianEstimator
+from models.dynamic.mixture import prep_pathway_shift
 from models.dynamic.transforms import FeatureTransformer
 
 
@@ -53,27 +54,34 @@ class UnitFit:
 
 
 def fit_hierarchy(units, unit_Y: list[np.ndarray], settings: FitSettings, M: np.ndarray,
-                  unit_offsets: list[np.ndarray] | None = None) -> list[UnitFit]:
+                  unit_offsets: list[np.ndarray] | None = None,
+                  prep_pathways: tuple[int, list[np.ndarray]] | None = None) -> list[UnitFit]:
     """Fit every unit of one draw in order, each centred at its own mean logit (state anchor) and shrunk
     toward its parent's fitted J.
 
     ``units`` must list each parent before its children (nation, then each division and its states);
     ``unit_Y`` holds each unit's observed proportions (measure x period); ``unit_offsets`` (optional) each
-    unit's known input per step (measure x period; models/dynamic/estimation/loss.py).
+    unit's known input per step (measure x period; models/dynamic/estimation/loss.py); ``prep_pathways`` (optional;
+    PrEP's row and each unit's observed population PrEP by period) makes the pathways from PrEP act on population
+    PrEP (models/dynamic/mixture.step_input).
     """
     opt = settings.opt
     fits, us_J, division_J = [], None, {}
     offsets = unit_offsets if unit_offsets is not None else [None] * len(units)
-    for unit, Y, offset in zip(units, unit_Y, offsets):
+    for k, (unit, Y, offset) in enumerate(zip(units, unit_Y, offsets)):
         anchor = FeatureTransformer.state_anchor(Y)
         Xbar = FeatureTransformer(reference_logits=anchor).transform(Y)
+        prep_shift = None
+        if prep_pathways is not None:
+            p, population = prep_pathways
+            prep_shift = (p, prep_pathway_shift(population[k], population[k], Xbar[p]))
         J_ref, wJ = shrinkage_reference(unit, settings.shrink, us_J, division_J)
         result = JacobianEstimator(opt).fit(
             Xbar=Xbar, M=M, sign_mask=settings.sign, u=np.zeros(Y.shape[0]),
             J_ref=J_ref, wJ=wJ,
             structural_prior_mean=settings.prior_mean, structural_prior_tau=settings.prior_tau,
             drift_enabled=settings.drift_enabled, drift_prior_mean=settings.drift_mean,
-            drift_prior_tau=settings.drift_tau, fixed=settings.fixed, offset=offset,
+            drift_prior_tau=settings.drift_tau, fixed=settings.fixed, offset=offset, prep_shift=prep_shift,
         )
         fits.append(UnitFit(result.J, anchor, result.drift, result.diagnostics, wJ))
         if unit.kind == "nation":

@@ -97,6 +97,7 @@ class JacobianEstimator:
         drift_prior_tau: np.ndarray | None = None,
         fixed: np.ndarray | None = None,
         offset: np.ndarray | None = None,
+        prep_shift: tuple[int, np.ndarray] | None = None,
     ) -> JacobianFit:
         """Fit one unit; return its J (m x m), drift and diagnostics."""
         m = M.shape[0]
@@ -120,6 +121,7 @@ class JacobianEstimator:
                 drift_prior_mean=drift_prior_mean,
                 drift_prior_tau=drift_prior_tau,
                 offset=offset,
+                prep_shift=prep_shift,
             )
 
         LB, UB = get_bounds(sign_mask, M, self.opt.bounds, fixed)

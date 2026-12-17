@@ -17,6 +17,10 @@ The model's PrEP structure (``model_structure``; models/dynamic/mixture.py):
     (growth rate) each step; the growth-rate prior mean is the random-effects mean of the observed state slopes.
   - PrEP -> AHS is the held feedback b, acting on population PrEP outside J: a known input to AHS in the fit
     (feedback_offsets), applied each year in the projection (pipeline/projection.py).
+  - The pathways from PrEP in J (to HIV testing and condomless sex) act on population PrEP P, not on the PrEP
+    coordinate P0 / ceiling, so a change in AHS or r reaches them through P (models/dynamic/mixture.step_input; in
+    the fit through prep_shift). prep_pathways "model" (config/specifications.py) restores v3, where they acted on
+    the PrEP coordinate.
 
 Model specifications (config/specifications.py) set b and, for the sensitivity analyses, change one component.
 """
@@ -57,6 +61,7 @@ class Specification:
     fit: FitSettings
     feedback: float
     evidence_path: Path
+    prep_pathways_population: bool = False
 
 
 def model_structure(config: DynamicConfig, v_names: list[str]) -> tuple[np.ndarray, np.ndarray]:
@@ -103,7 +108,8 @@ def specification(name: str, config: DynamicConfig, v_names: list[str]) -> Speci
     fit = FitSettings(opt=opt, shrink=shrink, sign=sign, prior_mean=prior_mean, prior_tau=prior_tau,
                       drift_enabled=drift_enabled, drift_mean=drift_mean, drift_tau=drift_tau, fixed=fixed)
     return Specification(name=name, fit=fit, feedback=float(change["feedback"]),
-                         evidence_path=EVIDENCE_ALL_YEARS_PATH if change.get("evidence") == "all_years" else EVIDENCE_PATH)
+                         evidence_path=EVIDENCE_ALL_YEARS_PATH if change.get("evidence") == "all_years" else EVIDENCE_PATH,
+                         prep_pathways_population=change.get("prep_pathways", "population") == "population")
 
 
 def prevalence_ratios(units, draw_indices: np.ndarray, evidence_path: Path = EVIDENCE_PATH) -> np.ndarray:
@@ -201,7 +207,11 @@ class DynamicFitRunner:
 
     def fit_draw(self, d: int) -> list[UnitFit]:
         """Fit draw ``d`` through the hierarchy."""
-        return fit_hierarchy(self.units, self.unit_data(d), self.spec.fit, self.M, self.feedback_offsets(d))
+        prep_pathways = None
+        if self.spec.prep_pathways_population:
+            prep_pathways = (self.prep, [self.draws[d, k, self.prep] for k in range(len(self.units))])
+        return fit_hierarchy(self.units, self.unit_data(d), self.spec.fit, self.M, self.feedback_offsets(d),
+                             prep_pathways)
 
     def run(self) -> "DynamicFitRunner":
         """Fit every draw, collecting the fits and one diagnostics row per draw and unit."""
@@ -251,6 +261,7 @@ class DynamicFitRunner:
             ahs_prep_evidence_path=np.asarray(str(self.spec.evidence_path)),
             mixture_prep_to_ahs=np.array(self.spec.feedback),                          # b
             mixture_prep_ceiling=self.ceilings,                                         # by unit
+            prep_pathways_population=np.array(self.spec.prep_pathways_population),
         )
         pd.DataFrame(self.diagnostics).to_csv(output_path.with_suffix(".loss_components.csv"), index=False)
 

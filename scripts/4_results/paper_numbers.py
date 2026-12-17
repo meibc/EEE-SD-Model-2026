@@ -132,22 +132,22 @@ def relationship() -> None:
     out("- States with ≥30% of draws above 30% AHS in 2036 (feedback +0.15): " + (", ".join(
         f"{r['state']} {pct(r['observed_2024'])} → {pct(r['pos15_2036'])} ({100 * r['pos15_share_above_30']:.0f}% of draws; "
         f"no feedback {pct(r['0_2036'])})" for _, r in top.iterrows()) or "none") + ". [source_data/projected_ahs_by_state.csv]")
-    ob = pd.read_csv(DATA / "fig5_nonusers_observed.csv").set_index("survey_year")
+    ob = pd.read_csv(DATA / "figS_nonusers_observed.csv").set_index("survey_year")
     out("- Who remains without PrEP, observed (national, AHS as measured; ratio = AHS among PrEP non-users ÷ AHS among all "
         "men): " + "; ".join(f"{y} ratio {r.ratio:.2f} (95% {r.ratio_low:.2f} to {r.ratio_high:.2f}), PrEP {100 * r.prep:.0f}%, "
                              f"AHS {100 * r.ahs:.1f}% vs {100 * r.ahs_nonusers:.1f}% among non-users" for y, r in ob.iterrows())
-        + ". [source_data/fig5_nonusers_observed.csv]")
-    pj = pd.read_csv(DATA / "fig5_nonusers_projected.csv").set_index(["run", "year", "measure"])
+        + ". [source_data/figS_nonusers_observed.csv]")
+    pj = pd.read_csv(DATA / "figS_nonusers_projected.csv").set_index(["run", "year", "measure"])
     runs = {("observed", 2018): "2017-18", ("observed", 2024): "2023-24"}
     for f, label in FEEDBACK.items():
         runs[(f"{f}_no_intervention", 2036)] = f"2036, {label}"
     runs[("0_ahs_halved", 2036)] = "2036, AHS halved"
-    out("- Who remains without PrEP, primary states combined (Fig. 5; MSM-weighted, wording-adjusted; AHS among all men → "
+    out("- Who remains without PrEP, primary states combined (supplement figure; MSM-weighted, wording-adjusted; AHS among all men → "
         "among PrEP non-users, ratio): " + "; ".join(
             f"{label} {pct(pj.loc[(run, y, 'ahs_all'), 'median'])} → "
             f"{ci(pj.loc[(run, y, 'ahs_nonusers'), 'median'], pj.loc[(run, y, 'ahs_nonusers'), 'low'], pj.loc[(run, y, 'ahs_nonusers'), 'high'], pct)}, "
             f"×{pj.loc[(run, y, 'ratio'), 'median']:.2f}" for (run, y), label in runs.items())
-        + ". [source_data/fig5_nonusers_projected.csv]")
+        + ". [source_data/figS_nonusers_projected.csv]")
     out("")
 
 
@@ -165,6 +165,15 @@ def effects() -> None:
             f"averted, {pct(r.averted_pct_median)} of baseline ({pct(r.averted_pct_low)} to {pct(r.averted_pct_high)}); "
             f"2036 incidence {ci(r.incidence_pct_median, r.incidence_pct_low, r.incidence_pct_high, lambda v: pct(v, True))}.")
     out("")
+    sd = pd.read_csv(DATA / "fig3_strategy_difference.csv", dtype={"feedback": str}).set_index("feedback")
+    out("Halving AHS minus stigma-resilient services, infections averted 2025–2036, paired within draws. "
+        "[source_data/fig3_strategy_difference.csv]")
+    out("")
+    for p, label in FEEDBACK.items():
+        r = sd.loc[p]
+        out(f"- **{label[0].upper() + label[1:]}:** {ci(r['median'], r['low'], r['high'], lambda v: f'{v:+,.0f}')}; "
+            f"halving AHS higher in {100 * r['share_halving_higher']:.0f}% of draws.")
+    out("")
     ts = pd.read_csv(sources.SUPPLEMENT / "tableS_state_effects.csv")
     out("By state, halving AHS (medians; 2036 incidence change, infections averted, per 100,000 MSM per year). "
         "[supplement/tableS_state_effects.csv]")
@@ -179,6 +188,11 @@ def effects() -> None:
             f"{inc.state.iloc[-1]} {pct(inc.incidence_change_2036_pct_median.iloc[-1], True)}. "
             f"Most averted: {top('infections_averted_median', count)}. "
             f"Per 100,000 MSM per year: {top('averted_per_100k_msm_year_median', lambda x: f'{x:.1f}')}.")
+    for col, name in (("averted_per_100k_msm_year_median", "per 100,000 MSM per year"),
+                      ("infections_averted_median", "infections averted")):
+        w = ts.pivot(index="state", columns="feedback", values=col)
+        rho = w.corr(method="spearman").to_numpy()[[0, 0, 1], [1, 2, 2]]
+        out(f"- State ranking across feedback values ({name}): Spearman correlation {rho.min():.2f} to {rho.max():.2f}.")
     v = pd.read_csv(DATA / "fig4_variance_shares.csv").set_index("factor")
     v.columns = v.columns.astype(str)
     names = {"burden": "baseline infection rate", "gap": "AHS points removed", "prep_per_point": "PrEP gain per AHS point"}

@@ -4,6 +4,7 @@ The model (``project``): the fit is the mixture model (pipeline/dynamic_fit.py),
 (P0: PrEP among men without AHS). Each year after 2024
 
     X[t]       = J X[t-1] + u                                         (centred logits)
+                 (prep_pathways "population": the pathways from PrEP act on logit P[t-1], not on the P0 coordinate)
     X[AHS, t] += b x (logit P[t-1] - mean logit of observed P)         (PrEP -> AHS feedback, as in the fit)
     interventions then hold the intervened measures on their targets  (the feedback cannot undo them)
 
@@ -33,7 +34,7 @@ from models.epi.input_adapter import epi_inputs_from_dynamic
 from models.epi.params import EpiOutput
 from models.epi.prediction.predictor import EpiPredictor
 from models.scenarios.intervention import build_measure_interventions, intervention_window, ramp
-from models.dynamic.mixture import feedback_input, prep_without_ahs
+from models.dynamic.mixture import feedback_input, prep_pathway_shift, prep_without_ahs, step_input
 
 AHS, PREP, HIVTEST, RISK = "stigma_ahs", "prep_used", "hivtest12", "risk_behavior"
 N_ELIGIBLE = "PrEP Eligible"
@@ -56,6 +57,7 @@ class DrawInputs:
     transformer: FeatureTransformer   # probabilities <-> centred logits (the unit's anchor)
     ahs: int                      # row of AHS
     prep: int                     # row of PrEP
+    prep_pathways_population: bool = False   # pathways from PrEP in J act on population PrEP (dynamic_fit.py)
 
 
 def population_prep(d: DrawInputs, y: np.ndarray, t: int) -> float:
@@ -72,9 +74,10 @@ def project(d: DrawInputs, interventions=(), baseline: np.ndarray | None = None)
     X = np.zeros((d.J.shape[0], n), dtype=float)
     X[:, :k] = d.x_observed       # observed periods held; the projection starts from the last one
     for t in range(k, n):
-        X[:, t] = d.J @ X[:, t - 1] + d.u
-        X[d.ahs, t] += feedback_input(population_prep(d, d.transformer.inverse_transform(X[:, t - 1]), t - 1),
-                                      d.prep_observed, d.b)
+        prep_prev = population_prep(d, d.transformer.inverse_transform(X[:, t - 1]), t - 1)
+        shift = prep_pathway_shift(prep_prev, d.prep_observed, X[d.prep, t - 1]) if d.prep_pathways_population else None
+        X[:, t] = step_input(d.J, X[:, t - 1], d.prep, shift) + d.u
+        X[d.ahs, t] += feedback_input(prep_prev, d.prep_observed, d.b)
         for iv in interventions:
             X[:, t] = iv.apply(X[:, t], t, transformer=d.transformer, baseline_p=baseline[:, t])
     return d.transformer.inverse_transform(X)
@@ -191,7 +194,8 @@ class ProjectionRunner:
 
         u = np.zeros(J.shape[0]) if params.drift is None else np.asarray(params.drift, dtype=float)
         return DrawInputs(J=J, u=u, x_observed=x_observed, prep_observed=prep_observed, ceiling=ceiling,
-                          ratios=ratios, b=b, transformer=transformer, ahs=ahs, prep=prep)
+                          ratios=ratios, b=b, transformer=transformer, ahs=ahs, prep=prep,
+                          prep_pathways_population=self.dynamic_loader.prep_pathways_population)
 
     def _trajectory(self, unit_id: str, dynamic_idx: int) -> np.ndarray:
         """One draw's projected measures (measure x dynamic-model year, probabilities; PrEP row: population PrEP),
