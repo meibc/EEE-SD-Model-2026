@@ -9,8 +9,9 @@ supplement feedback values (+0.30, the upper end of the range consistent with th
 reference, the prevalence ratio from all AMIS cycles, lower and higher persistence priors and no geographic
 shrinkage (config/specifications.py).
 
-Also the paired sensitivity table (tableS12_sensitivity_paired.csv): for every specification, including the repeats at feedback -0.075, infections
-averted by halving AHS and by stigma-resilient services and their paired difference within each draw.
+Also the paired sensitivity table (tableS12_sensitivity_paired.csv): for every specification, including the
+repeats at feedback -0.075, infections averted by halving AHS and by stigma-resilient services and their paired
+difference within each draw.
 
 Outputs: results/paper/supplement/tableS_sensitivity.csv, tableS12_sensitivity_paired.csv
 """
@@ -25,7 +26,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from reporting import sources  # noqa: E402
-from reporting.summaries import epi_draws, interval, pooled_effect, primary_states  # noqa: E402
+from reporting.summaries import END_YEAR, epi_draws, interval, pooled_effect, primary_states  # noqa: E402
 
 SUPPLEMENT = sources.SUPPLEMENT
 SENS = sources.SENSITIVITY / "scenarios"
@@ -80,7 +81,7 @@ def averted_by_draw(scenario_dir: Path) -> pd.DataFrame:
     """Infections averted 2025-2036 summed over the primary states, per draw (rows) and scenario (columns)."""
     d = epi_draws(scenario_dir)
     d = d[d["variable"].eq("incidence_cumulative") & d["unit_id"].isin(primary_states())]
-    d = d[d["year"].eq(d["year"].max())]
+    d = d[d["year"].eq(END_YEAR)]
     t = d.groupby(["scenario", "draw"])[["baseline", "scenario_value"]].sum()
     return (t["baseline"] - t["scenario_value"]).unstack("scenario")
 

@@ -10,7 +10,10 @@ Descriptive companion to the state analysis; no group-specific dynamic models.
   weighted proportions in each wave (no smoothing).
 - Change 2017 -> 2024 with bootstrap intervals.
 
-Outputs: CSVs in --output-dir (results/08_demographic/); the figure in results/paper/supplement/figS_group_trajectories.{png,pdf}.
+Outputs: CSVs in --output-dir (results/08_demographic/); the figure in
+results/paper/supplement/figS_group_trajectories.{png,pdf} (caption: lines are weighted estimates by AMIS wave, no
+2020 wave; bands are 95% intervals across the bootstrap replicates; AHS is as measured, shading marks the reworded
+items from AMIS 2022).
 """
 
 from __future__ import annotations
@@ -19,15 +22,13 @@ import argparse
 from pathlib import Path
 import sys
 
-import matplotlib
-matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from reporting import sources  # noqa: E402
+from reporting import sources, style  # noqa: E402
 
 RESULTS = sources.RESULTS
 
@@ -40,13 +41,13 @@ LABELS = {
     "age_under_24": "Age ≤24", "age_25_34": "Age 25–34", "age_35_plus": "Age ≥35",
 }
 VARIABLES = {
-    "prep_used": "Past-year PrEP use",
-    "stigma_ahs": "Anticipated healthcare stigma",
-    "stigma_gss": "General social stigma",
-    "stigma_family": "Family stigma",
+    "prep_used": "Past-year\nPrEP use",
+    "stigma_ahs": "Anticipated\nhealthcare stigma",
+    "stigma_gss": "General\nsocial stigma",
+    "stigma_family": "Family\nstigma",
 }
-COLORS = ["#2a78d6", "#eb6834", "#1baf7a"]
-INK, MUTED, GRID, SURFACE = "#0b0b0b", "#52514e", "#e6e5e1", "#fcfcfb"
+COLORS = [style.BLUE, style.VERMILLION, style.GREEN]      # the three groups in each row (Okabe-Ito)
+MARKERS = ["o", "s", "^"]
 
 
 def trajectories(draws: pd.DataFrame, points: pd.DataFrame) -> pd.DataFrame:
@@ -69,44 +70,34 @@ def changes(draws: pd.DataFrame, points: pd.DataFrame, first: int, last: int) ->
 
 
 def plot(traj: pd.DataFrame, path: Path) -> None:
-    fig, axes = plt.subplots(len(GROUPS), len(VARIABLES), figsize=(15, 7.5), sharex=True)
+    """Supplementary figure: one row per grouping (race and ethnicity, age), one column per measure; weighted
+    estimates by AMIS wave with 95% bootstrap intervals, all panels on one y-axis. Group identity is shown by
+    colour and marker."""
+    style.apply()
+    fig, axes = plt.subplots(len(GROUPS), len(VARIABLES), figsize=(style.WIDTH, 4.8), sharex=True, sharey=True,
+                             gridspec_kw={"hspace": 0.35, "wspace": 0.12})
+    top = 100 * traj.loc[traj.variable.isin(VARIABLES), "p975"].max()       # highest plotted interval
+    axes[0, 0].set_ylim(0, 10 * np.ceil(top / 10))
+    axes[0, 0].yaxis.set_major_locator(plt.MultipleLocator(10))
     for r, (row_label, pops) in enumerate(GROUPS.items()):
         for c, (var, title) in enumerate(VARIABLES.items()):
             ax = axes[r, c]
             if var == "stigma_ahs":                      # measured series: items reworded from AMIS 2022
-                ax.axvspan(2021.5, 2024.5, color=GRID, alpha=0.6, zorder=0, linewidth=0)
-            ends = []
-            for pop, color in zip(pops, COLORS):
-                t = traj[(traj.population_id == pop) & (traj.variable == var)].sort_values("Year")
-                ax.fill_between(t.Year, 100 * t.p025, 100 * t.p975, color=color, alpha=0.15, linewidth=0)
-                ax.plot(t.Year, 100 * t.estimate, color=color, linewidth=2, marker="o", markersize=4)
-                ends.append([100 * t.estimate.iloc[-1], LABELS[pop], t.Year.iloc[-1]])
-            # Spread end labels so they do not overlap (minimum gap in data units).
-            lo, hi = ax.get_ylim()
-            gap = 0.06 * (hi - lo)
-            ends.sort()
-            for i in range(1, len(ends)):
-                ends[i][0] = max(ends[i][0], ends[i - 1][0] + gap)
-            for y, label, year in ends:
-                ax.annotate(label, (year, y), xytext=(5, 0), textcoords="offset points",
-                            fontsize=8, color=INK, va="center")
+                ax.axvspan(2021.5, 2024.5, color="#f2f2f2", zorder=0, lw=0)
+            for pop, color, marker in zip(pops, COLORS, MARKERS):
+                d = traj[(traj.population_id == pop) & (traj.variable == var)].sort_values("Year")
+                ax.fill_between(d.Year, 100 * d.p025, 100 * d.p975, color=color, alpha=0.12, lw=0)
+                ax.plot(d.Year, 100 * d.estimate, color=color, lw=1.4, marker=marker, ms=3.2, label=LABELS[pop])
             if r == 0:
-                ax.set_title(title, loc="left", fontsize=10, color=INK)
+                ax.set_title(title, loc="left")
             if c == 0:
-                ax.set_ylabel(f"{row_label}\n(weighted %)", color=INK)
-            ax.set_xlim(2016.5, 2027.5)
+                ax.set_ylabel(f"{row_label} (%)")
+            ax.set_xlim(2016.5, 2024.5)
             ax.set_xticks([2017, 2019, 2021, 2024])
-            ax.grid(color=GRID, linewidth=0.6)
-            ax.tick_params(colors=MUTED, labelsize=8)
-            for spine in ax.spines.values():
-                spine.set_color(GRID)
-    fig.text(0.01, 0.01, "Lines: weighted estimates for each AMIS wave (no 2020 wave); "
-             "bands: 95% intervals across 500 respondent-bootstrap replicates. Anticipated healthcare stigma is "
-             "as measured; shading marks the reworded items (AMIS 2022 onward).", fontsize=8, color=MUTED)
-    fig.tight_layout(rect=(0, 0.03, 1, 1))
-    fig.savefig(path, dpi=150, facecolor=SURFACE)
-    fig.savefig(path.with_suffix(".pdf"), facecolor=SURFACE)
-    plt.close(fig)
+            ax.set_xticklabels(["’17", "’19", "’21", "’24"])
+            ax.grid(axis="x", visible=False)
+        axes[r, -1].legend(loc="upper left", bbox_to_anchor=(1.02, 1.0), handlelength=1.6, borderaxespad=0)
+    style.save(fig, path)
 
 
 def main() -> None:
@@ -129,7 +120,7 @@ def main() -> None:
     traj.to_csv(args.output_dir / "group_trajectories.csv", index=False)
     change.to_csv(args.output_dir / "group_change_2017_2024.csv", index=False)
     sources.SUPPLEMENT.mkdir(parents=True, exist_ok=True)
-    plot(traj, sources.SUPPLEMENT / "figS_group_trajectories.png")
+    plot(traj, sources.SUPPLEMENT / "figS_group_trajectories")
 
     show = change[change.variable.isin(VARIABLES)].copy()
     show["change"] = show.apply(lambda r: f"{r.change_pp:+.1f} ({r.change_p025:+.1f} to {r.change_p975:+.1f})", axis=1)

@@ -72,7 +72,8 @@ def observed_change(measure: str, first: int = OBSERVED_YEARS[0], last: int = OB
         diff = interval(b - a)
         direction = "increase" if diff["low"] > 0 else "decrease" if diff["high"] < 0 else "no clear change"
         rows[state] = {f"level_{first}": float(np.median(a)), f"level_{last}": float(np.median(b)),
-                       "change": diff["median"], "change_low": diff["low"], "change_high": diff["high"], "direction": direction}
+                       "change": diff["median"], "change_low": diff["low"], "change_high": diff["high"],
+                       "direction": direction}
     return pd.DataFrame.from_dict(rows, orient="index").rename_axis("state")
 
 
@@ -80,7 +81,8 @@ def observed_paths(measures: tuple[str, ...]) -> pd.DataFrame:
     """Median observed level (percent) by primary state, measure and period."""
     inputs = input_draws()
     x, v_names, units = inputs.observed_draws, inputs.v_names, inputs.unit_ids
-    rows = [{"state": s, "measure": m, "year": int(y), "level": float(np.median(100 * x[:, units.index(s), v_names.index(m), i]))}
+    rows = [{"state": s, "measure": m, "year": int(y),
+             "level": float(np.median(100 * x[:, units.index(s), v_names.index(m), i]))}
             for s in primary_states() for m in measures for i, y in enumerate(inputs.years)]
     return pd.DataFrame(rows)
 

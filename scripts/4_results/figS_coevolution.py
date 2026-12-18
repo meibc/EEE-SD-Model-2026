@@ -30,26 +30,30 @@ PERIOD_LABELS = {2018: "2017–18", 2020: "2019–20", 2022: "2021–22", 2024: 
 def figure(paths: pd.DataFrame) -> plt.Figure:
     style.apply()
     states = sorted(primary_states())
+    ncol = 6
+    nrow = -(-len(states) // ncol)
     fig = plt.figure(figsize=(style.WIDTH, 5.2))
-    top = fig.add_gridspec(4, 6, left=0.08, right=0.98, top=0.91, bottom=0.1, hspace=0.35, wspace=0.12)
+    top = fig.add_gridspec(nrow, ncol, left=0.08, right=0.98, top=0.91, bottom=0.1, hspace=0.35, wspace=0.12)
     wide = paths.pivot_table(index=["state", "year"], columns="measure", values="level").reset_index()
     xmax, ymax = wide["prep_used"].max() * 1.08, wide["stigma_ahs"].max() * 1.12
     for i, s in enumerate(states):
-        ax = fig.add_subplot(top[i // 6, i % 6])
+        ax = fig.add_subplot(top[i // ncol, i % ncol])
         d = wide[wide["state"].eq(s)].sort_values("year")
         ax.plot(d["prep_used"], d["stigma_ahs"], color=style.MUTED, lw=1, zorder=1)
-        for (x0, y0), (x1, y1) in zip(d[["prep_used", "stigma_ahs"]].values[:-1], d[["prep_used", "stigma_ahs"]].values[1:]):
+        xy = d[["prep_used", "stigma_ahs"]].values
+        for (x0, y0), (x1, y1) in zip(xy[:-1], xy[1:]):
             ax.annotate("", xy=(x1, y1), xytext=(x0, y0), arrowprops=dict(arrowstyle="-|>", color=style.MUTED, lw=1,
                                                                          mutation_scale=5, shrinkA=2, shrinkB=2))
         ax.scatter(d["prep_used"].iloc[1:-1], d["stigma_ahs"].iloc[1:-1], s=9, color="#9a9a9a", zorder=2, lw=0)
-        ax.scatter(d["prep_used"].iloc[[0]], d["stigma_ahs"].iloc[[0]], s=14, color="white", edgecolor=style.INK, zorder=3, lw=0.8)
+        ax.scatter(d["prep_used"].iloc[[0]], d["stigma_ahs"].iloc[[0]], s=14, color="white", edgecolor=style.INK,
+                   zorder=3, lw=0.8)
         ax.scatter(d["prep_used"].iloc[[-1]], d["stigma_ahs"].iloc[[-1]], s=14, color=style.INK, zorder=3)
         ax.set_xlim(0, xmax)
         ax.set_ylim(0, ymax)
         ax.text(0.04, 0.93, s, transform=ax.transAxes, fontsize=style.FONT, fontweight="bold", va="top")
-        if i % 6:
+        if i % ncol:
             ax.set_yticklabels([])
-        if i < 18:
+        if i < len(states) - ncol:                         # x labels on the bottom panel of each column
             ax.set_xticklabels([])
         ax.tick_params(labelsize=style.FONT)
     fig.text(0.53, 0.02, "Past-year PrEP use (%)", ha="center")

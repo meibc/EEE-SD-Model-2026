@@ -27,8 +27,10 @@ UNADJUSTED = "#CC79A7"       # AHS not adjusted for the 2022 item change (supple
 
 MEASURE_LABELS = {
     "stigma_ahs": "Anticipated healthcare stigma", "stigma_gss": "General social stigma",
-    "stigma_family": "Family stigma", "out_gid": "Disclosure to provider", "seehcp": "Healthcare provider visit (past year)",
-    "risk_behavior": "Condomless anal sex with a partner of positive or unknown HIV status", "prep_used": "Past-year PrEP use", "hivtest12": "HIV testing",
+    "stigma_family": "Family stigma", "out_gid": "Disclosure to provider",
+    "seehcp": "Healthcare provider visit (past year)",
+    "risk_behavior": "Condomless anal sex with a partner of positive or unknown HIV status",
+    "prep_used": "Past-year PrEP use", "hivtest12": "HIV testing",
 }
 
 

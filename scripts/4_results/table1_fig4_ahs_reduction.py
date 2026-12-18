@@ -21,8 +21,8 @@ Fig. S   Breakdown of figS_state_effects by state (2025-2036): (A) infections av
 Table S  By state and feedback value, halving AHS: change in 2036 incidence (%) and infections averted
          2025-2036 (number, percent of baseline, per 100,000 MSM per year), median and 95% interval; observed
          2023-24 AHS and projected 2036 AHS without intervention (median, 95% interval), and the share of draws
-         whose projected 2036 AHS exceeds 30% and 50% (above any level observed in a state). Rate denominators: fixed state MSM population
-         (inputs/msm_state_population.csv) x 12 years.
+         whose projected 2036 AHS exceeds 30% and 50% (above any level observed in a state). Rate denominators:
+         fixed state MSM population (inputs/msm_state_population.csv) x 12 years.
 
 Outputs: results/paper/main/: table1_effects.csv, fig4_state_effects.{png,pdf}. results/paper/supplement/:
 figS_state_effects.{png,pdf}, figS_state_breakdown.{png,pdf}, tableS_state_effects.csv. results/paper/source_data/:
@@ -74,8 +74,10 @@ def association() -> pd.DataFrame:
     ev = pd.read_csv(sources.AHS_PREP_EVIDENCE).set_index("state")
     pooled = ev.loc["POOLED"]
     states = ev.loc[primary_states()]
-    return pd.DataFrame([{"pooled_apr": pooled["apr"], "pooled_low": pooled["apr_low"], "pooled_high": pooled["apr_high"],
-                          "state_pooled_min": states["apr_pooled"].min(), "state_pooled_max": states["apr_pooled"].max(),
+    return pd.DataFrame([{"pooled_apr": pooled["apr"], "pooled_low": pooled["apr_low"],
+                          "pooled_high": pooled["apr_high"],
+                          "state_pooled_min": states["apr_pooled"].min(),
+                          "state_pooled_max": states["apr_pooled"].max(),
                           "state_unpooled_min": states["apr"].min(), "state_unpooled_max": states["apr"].max()}])
 
 
@@ -90,9 +92,11 @@ def state_draws(path: Path, scenario: str = "halve_ahs") -> pd.DataFrame:
     """Per state and draw: effects on three scales and the factors of the per-capita rate."""
     states = primary_states()
     e = pd.read_csv(path / "scenario_endpoint_epi_draws.csv.gz")
-    e = e[e["scenario"].eq(scenario) & e["year"].eq(END_YEAR) & e["unit_id"].isin(states)].set_index(["unit_id", "draw"])
+    e = e[e["scenario"].eq(scenario) & e["year"].eq(END_YEAR) & e["unit_id"].isin(states)]
+    e = e.set_index(["unit_id", "draw"])
     s = pd.read_csv(path / "scenario_endpoint_dynamic_draws.csv.gz")
-    s = s[s["scenario"].eq(scenario) & s["year"].eq(END_YEAR) & s["unit_id"].isin(states)].set_index(["unit_id", "draw"])
+    s = s[s["scenario"].eq(scenario) & s["year"].eq(END_YEAR) & s["unit_id"].isin(states)]
+    s = s.set_index(["unit_id", "draw"])
     cum, inc = e[e["variable"].eq("incidence_cumulative")], e[e["variable"].eq("incidence")]
     ahs, prep = s[s["variable"].eq("stigma_ahs")], s[s["variable"].eq("prep_used")]
     person_years = pd.read_csv(sources.MSM_POPULATION).set_index("state")["rounded"].reindex(
@@ -197,7 +201,8 @@ def state_rates_figure(table: pd.DataFrame) -> plt.Figure:
     for p, dx in zip(FEEDBACK, offsets(len(FEEDBACK))):
         d = {k: q[p][k]["rate"].loc[order] for k in ("median", "p25", "p75")}
         a.vlines(x + dx, d["p25"], d["p75"], color=style.COLORS[p], lw=2.0, alpha=0.5)
-        a.scatter(x + dx, d["median"], marker=style.MARKERS[p], s=16, color=style.COLORS[p], edgecolor="white", lw=0.5, zorder=3)
+        a.scatter(x + dx, d["median"], marker=style.MARKERS[p], s=16, color=style.COLORS[p], edgecolor="white",
+                  lw=0.5, zorder=3)
     a.set_xticks(x)
     a.set_xticklabels(order)
     a.set_xlim(-0.6, len(order) - 0.4)
@@ -219,7 +224,8 @@ LABEL_POSITIONS = [(5, 0), (-5, 0), (0, 6), (0, -6), (5, 5), (-5, 5), (5, -5), (
                    (12, 0), (-12, 0), (0, 12), (0, -12), (10, 9), (-10, 9), (10, -9), (-10, -9)]   # offsets, points
 
 
-def label_all(ax, xs, ys, names, fontsize: float = style.FONT, marker_pts: float = 4.5, fixed: dict | None = None) -> None:
+def label_all(ax, xs, ys, names, fontsize: float = style.FONT, marker_pts: float = 4.5,
+              fixed: dict | None = None) -> None:
     """Label every point: for each (largest y first), the first candidate offset whose text box overlaps no
     placed label and no marker; a leader line when the label sits away from the point. ``fixed``: offsets set by
     hand for crowded points (placed first)."""
@@ -267,7 +273,8 @@ def breakdown_figure(table: pd.DataFrame) -> plt.Figure:
     q = {p: table.loc[p].unstack("measure") for p in FEEDBACK}
     order = list(q[REFERENCE]["median"]["rate"].sort_values(ascending=False).index)
     y = np.arange(len(order))
-    fig, axes = plt.subplots(1, 4, figsize=(style.WIDTH, 6.0), sharey=True, gridspec_kw={"width_ratios": [1.5, 0.9, 1.2, 0.9], "wspace": 0.22})
+    fig, axes = plt.subplots(1, 4, figsize=(style.WIDTH, 6.0), sharey=True,
+                             gridspec_kw={"width_ratios": [1.5, 0.9, 1.2, 0.9], "wspace": 0.22})
     panels = [("rate", "a  HIV infections\naverted per\n100,000 MSM\nper year", True),
               ("burden", "b  Baseline HIV\ninfections per\n100,000 MSM\nper year", False),
               ("gap", "c  Anticipated\nhealthcare stigma\npoints removed\nby halving", True),
@@ -290,7 +297,8 @@ def breakdown_figure(table: pd.DataFrame) -> plt.Figure:
     handles = [plt.Line2D([], [], color=style.COLORS[p], marker=style.MARKERS[p], ls="", ms=5) for p in FEEDBACK]
     handles += [plt.Line2D([], [], color=style.MUTED, lw=2.2, alpha=0.5)]
     fig.legend(handles, [style.LABELS[p] for p in FEEDBACK] + ["Middle 50% of draws"],
-               title=f"{style.FEEDBACK_TITLE} (b, d: no feedback only)", title_fontsize=style.FONT, loc="lower center", ncol=4, fontsize=style.FONT, bbox_to_anchor=(0.5, -0.04))
+               title=f"{style.FEEDBACK_TITLE} (b, d: no feedback only)", title_fontsize=style.FONT,
+               loc="lower center", ncol=4, fontsize=style.FONT, bbox_to_anchor=(0.5, -0.04))
     return fig
 
 

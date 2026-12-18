@@ -30,8 +30,9 @@ PAPER, DATA = sources.PAPER, sources.SOURCE_DATA
 IN = sources.RESULTS / "02_inputs"
 GROUPS = {"black_nh": "Black, non-Hispanic", "hispanic_latino": "Hispanic/Latino", "white_nh": "White, non-Hispanic",
           "age_under_24": "age ≤24", "age_25_34": "age 25–34", "age_35_plus": "age ≥35"}
-FEEDBACK = {"neg075": "feedback −0.075 (affirming care)", "0": "no feedback (reference)", "pos15": "feedback +0.15 (best fit)"}
-VALUES = {"neg075": -0.075, "0": 0.0, "pos15": 0.15}
+FEEDBACK = {"neg075": "feedback −0.075 (affirming care)", "0": "no feedback (reference)",
+            "pos15": "feedback +0.15 (best fit)"}
+VALUES = sources.FEEDBACK_VALUES
 lines: list[str] = []
 
 
@@ -41,6 +42,14 @@ def out(text: str = "") -> None:
 
 def pct(x: float, signed: bool = False) -> str:
     return f"{x:+.1f}%" if signed else f"{x:.1f}%"
+
+
+def signed(x: float) -> str:
+    return pct(x, signed=True)
+
+
+def two(x: float) -> str:
+    return f"{x:.2f}"
 
 
 def pp(x: float) -> str:
@@ -59,11 +68,12 @@ def trajectories() -> None:
     out("## 1. Observed trajectories")
     out("")
     nat = pd.read_csv(DATA / "fig2_national.csv").set_index("survey_year")
-    out("National (Fig. 2), AMIS 2017 to 2024, national weights, 95% intervals. [source_data/fig2_national.csv]")
+    out("National (Fig. 1), AMIS 2017 to 2024, national weights, 95% intervals. [source_data/fig2_national.csv]")
     out("")
     series = {"stigma_ahs": "Anticipated healthcare stigma, as measured",
               "stigma_ahs_adjusted": "Anticipated healthcare stigma, wording-adjusted",
-              "ehs": "Experienced healthcare stigma"} | {m: MEASURE_LABELS[m] for m in MEASURE_LABELS if m != "stigma_ahs"}
+              "ehs": "Experienced healthcare stigma"} | {m: label for m, label in MEASURE_LABELS.items()
+                                                         if m != "stigma_ahs"}
     for col, label in series.items():
         a, b = nat.loc[2017], nat.loc[2024]
         out(f"- **{label}:** {ci(a[col], a[f'{col}_low'], a[f'{col}_high'], pct)} in 2017, "
@@ -71,9 +81,9 @@ def trajectories() -> None:
             f"2022 {pct(nat.loc[2022, col])} (2021 {pct(nat.loc[2021, col])}).")
     out("")
     sc = pd.read_csv(DATA / "fig2_state_changes.csv")
-    out(f"By state (supplement heatmap), primary states: {sc.state.nunique()}. Levels are medians across states; changes "
-        "2018 to 2024 in percentage points; 'clear' = 95% interval of the change excludes zero. AHS is wording-adjusted. "
-        "[source_data/fig2_state_changes.csv]")
+    out(f"By state (supplement heatmap), primary states: {sc.state.nunique()}. Levels are medians across states; "
+        "changes 2018 to 2024 in percentage points; 'clear' = 95% interval of the change excludes zero. "
+        "AHS is wording-adjusted. [source_data/fig2_state_changes.csv]")
     out("")
     for m, g in sc.groupby("measure", sort=False):
         low, high = g.loc[g.level_2024.idxmin()], g.loc[g.level_2024.idxmax()]
@@ -102,50 +112,62 @@ def relationship() -> None:
     out("## 2. The AHS–PrEP association, the PrEP → AHS feedback profile and projected AHS")
     out("")
     a = pd.read_csv(DATA / "ahs_prep_association.csv").iloc[0]
-    out(f"- Pooled prevalence ratio of PrEP use, AHS vs none (AMIS 2017–2021): {ci(a.pooled_apr, a.pooled_low, a.pooled_high, lambda v: f'{v:.2f}')}; "
+    out("- Pooled prevalence ratio of PrEP use, AHS vs none (AMIS 2017–2021): "
+        f"{ci(a.pooled_apr, a.pooled_low, a.pooled_high, two)}; "
         f"states after pooling {a.state_pooled_min:.2f} to {a.state_pooled_max:.2f} "
         f"(unpooled {a.state_unpooled_min:.2f} to {a.state_unpooled_max:.2f}). [source_data/ahs_prep_association.csv]")
     st = pd.read_csv(IN / "stigma_types_prep.csv").query("model == 'mutually_adjusted'").set_index("term")
     out("- Stigma measures and PrEP use, mutually adjusted prevalence ratios (AMIS 2017–2021): " + "; ".join(
-        f"{MEASURE_LABELS[t]} {ci(r.pr, r.low, r.high, lambda v: f'{v:.2f}')}" for t, r in st.iterrows())
+        f"{MEASURE_LABELS[t]} {ci(r.pr, r.low, r.high, two)}" for t, r in st.iterrows())
         + ". [results/02_inputs/stigma_types_prep.csv]")
     w = pd.read_csv(IN / "wording/shift_2022.csv").set_index("measure")
-    out(f"- 2022 item change, AMIS 2022 vs 2021 (log-odds): AHS {w.loc['ahs', 'estimate']:.3f} (SE {w.loc['ahs', 'se']:.3f}); "
-        f"unchanged items: experienced healthcare stigma {w.loc['ehs', 'estimate']:.2f}, general social {w.loc['gss', 'estimate']:.2f}, "
-        f"family {w.loc['family', 'estimate']:.2f}. [results/02_inputs/wording/shift_2022.csv]")
+    est = w["estimate"]
+    out(f"- 2022 item change, AMIS 2022 vs 2021 (log-odds): AHS {est['ahs']:.3f} (SE {w.loc['ahs', 'se']:.3f}); "
+        f"unchanged items: experienced healthcare stigma {est['ehs']:.2f}, general social {est['gss']:.2f}, "
+        f"family {est['family']:.2f}. [results/02_inputs/wording/shift_2022.csv]")
     bb = pd.read_csv(sources.FEEDBACK_PROFILE / "best_b.csv").set_index("inputs")
-    for inputs, label in (("adjusted", "wording-adjusted AHS"), ("unadjusted", "AHS not adjusted for the 2022 item change")):
+    for inputs, label in (("adjusted", "wording-adjusted AHS"),
+                          ("unadjusted", "AHS not adjusted for the 2022 item change")):
         r = bb.loc[inputs]
         out(f"- PrEP → AHS feedback best fitting the observed trends ({label}; {r.draws:.0f} draws): "
             f"{ci(r.best_b_median, r.best_b_low, r.best_b_high, lambda v: f'{v:+.2f}')}; "
             f"{100 * r.share_b_le_0:.0f}% of draws at or below 0. [results/05_sensitivity/feedback_profile/best_b.csv]")
     t = pd.read_csv(DATA / "fig3_ahs_trajectories.csv", dtype={"feedback": str}).set_index(["feedback", "arm", "year"])
     for f, label in FEEDBACK.items():
-        b0, b1, h = t.loc[(f, "no_intervention", 2026)], t.loc[(f, "no_intervention", 2036)], t.loc[(f, "ahs_halved", 2036)]
-        out(f"- AHS, primary states combined (MSM-weighted; Fig. 3A), {label}: {pct(b0['median'])} in 2026 to "
-            f"{ci(b1['median'], b1.low, b1.high, pct)} in 2036 without intervention; {pct(h['median'])} with AHS halved "
+        b0, b1 = t.loc[(f, "no_intervention", 2026)], t.loc[(f, "no_intervention", 2036)]
+        h = t.loc[(f, "ahs_halved", 2036)]
+        out(f"- AHS, primary states combined (MSM-weighted; Fig. 2), {label}: {pct(b0['median'])} in 2026 to "
+            f"{ci(b1['median'], b1.low, b1.high, pct)} in 2036 without intervention; "
+            f"{pct(h['median'])} with AHS halved "
             f"({b1['median'] - h['median']:.1f} points removed). [source_data/fig3_ahs_trajectories.csv]")
     pa = pd.read_csv(DATA / "projected_ahs_by_state.csv")
     out(f"- Projected 2036 AHS without intervention, median state (observed 2024: {pct(pa.observed_2024.median())}): "
         + "; ".join(f"{label} {pct(pa[f'{f}_2036'].median())}" for f, label in FEEDBACK.items()) + ".")
     top = pa[pa.pos15_share_above_30 >= 0.3].sort_values("pos15_2036", ascending=False)
-    out("- States with ≥30% of draws above 30% AHS in 2036 (feedback +0.15): " + (", ".join(
-        f"{r['state']} {pct(r['observed_2024'])} → {pct(r['pos15_2036'])} ({100 * r['pos15_share_above_30']:.0f}% of draws; "
-        f"no feedback {pct(r['0_2036'])})" for _, r in top.iterrows()) or "none") + ". [source_data/projected_ahs_by_state.csv]")
+    listed = ", ".join(
+        f"{r['state']} {pct(r['observed_2024'])} → {pct(r['pos15_2036'])} "
+        f"({100 * r['pos15_share_above_30']:.0f}% of draws; no feedback {pct(r['0_2036'])})" for _, r in top.iterrows())
+    out("- States with ≥30% of draws above 30% AHS in 2036 (feedback +0.15): " + (listed or "none")
+        + ". [source_data/projected_ahs_by_state.csv]")
     ob = pd.read_csv(DATA / "figS_nonusers_observed.csv").set_index("survey_year")
-    out("- Who remains without PrEP, observed (national, AHS as measured; ratio = AHS among PrEP non-users ÷ AHS among all "
-        "men): " + "; ".join(f"{y} ratio {r.ratio:.2f} (95% {r.ratio_low:.2f} to {r.ratio_high:.2f}), PrEP {100 * r.prep:.0f}%, "
-                             f"AHS {100 * r.ahs:.1f}% vs {100 * r.ahs_nonusers:.1f}% among non-users" for y, r in ob.iterrows())
-        + ". [source_data/figS_nonusers_observed.csv]")
+    cycles = "; ".join(f"{y} ratio {r.ratio:.2f} (95% {r.ratio_low:.2f} to {r.ratio_high:.2f}), "
+                       f"PrEP {100 * r.prep:.0f}%, AHS {100 * r.ahs:.1f}% vs {100 * r.ahs_nonusers:.1f}% "
+                       "among non-users"
+                       for y, r in ob.iterrows())
+    out("- Who remains without PrEP, observed (national, AHS as measured; ratio = AHS among PrEP non-users ÷ AHS "
+        "among all men): " + cycles + ". [source_data/figS_nonusers_observed.csv]")
     pj = pd.read_csv(DATA / "figS_nonusers_projected.csv").set_index(["run", "year", "measure"])
     runs = {("observed", 2018): "2017-18", ("observed", 2024): "2023-24"}
     for f, label in FEEDBACK.items():
         runs[(f"{f}_no_intervention", 2036)] = f"2036, {label}"
     runs[("0_ahs_halved", 2036)] = "2036, AHS halved"
-    out("- Who remains without PrEP, primary states combined (supplement figure; MSM-weighted, wording-adjusted; AHS among all men → "
-        "among PrEP non-users, ratio): " + "; ".join(
-            f"{label} {pct(pj.loc[(run, y, 'ahs_all'), 'median'])} → "
-            f"{ci(pj.loc[(run, y, 'ahs_nonusers'), 'median'], pj.loc[(run, y, 'ahs_nonusers'), 'low'], pj.loc[(run, y, 'ahs_nonusers'), 'high'], pct)}, "
+    def nonusers(run, y):
+        q = pj.loc[(run, y, "ahs_nonusers")]
+        return ci(q["median"], q["low"], q["high"], pct)
+
+    out("- Who remains without PrEP, primary states combined (supplement figure; MSM-weighted, wording-adjusted; "
+        "AHS among all men → among PrEP non-users, ratio): " + "; ".join(
+            f"{label} {pct(pj.loc[(run, y, 'ahs_all'), 'median'])} → {nonusers(run, y)}, "
             f"×{pj.loc[(run, y, 'ratio'), 'median']:.2f}" for (run, y), label in runs.items())
         + ". [source_data/figS_nonusers_projected.csv]")
     out("")
@@ -162,8 +184,9 @@ def effects() -> None:
     labels = {VALUES[f]: label for f, label in FEEDBACK.items()}
     for r in t1.itertuples():
         out(f"- **{r.scenario}, {labels[r.feedback]}:** {ci(r.averted_median, r.averted_low, r.averted_high, count)} "
-            f"averted, {pct(r.averted_pct_median)} of baseline ({pct(r.averted_pct_low)} to {pct(r.averted_pct_high)}); "
-            f"2036 incidence {ci(r.incidence_pct_median, r.incidence_pct_low, r.incidence_pct_high, lambda v: pct(v, True))}.")
+            f"averted, {pct(r.averted_pct_median)} of baseline "
+            f"({pct(r.averted_pct_low)} to {pct(r.averted_pct_high)}); 2036 incidence "
+            f"{ci(r.incidence_pct_median, r.incidence_pct_low, r.incidence_pct_high, signed)}.")
     out("")
     sd = pd.read_csv(DATA / "fig3_strategy_difference.csv", dtype={"feedback": str}).set_index("feedback")
     out("Halving AHS minus stigma-resilient services, infections averted 2025–2036, paired within draws. "
@@ -181,30 +204,35 @@ def effects() -> None:
     for p, label in FEEDBACK.items():
         g = ts[ts.feedback == VALUES[p]]
         inc = g.sort_values("incidence_change_2036_pct_median")
+        change = inc.incidence_change_2036_pct_median
+
         def top(col, fmt):
             return ", ".join(f"{r.state} {fmt(r[col])}" for _, r in g.nlargest(3, col).iterrows())
-        out(f"- **{label[0].upper() + label[1:]}:** median state {pct(inc.incidence_change_2036_pct_median.median(), True)}; range "
-            f"{inc.state.iloc[0]} {pct(inc.incidence_change_2036_pct_median.iloc[0], True)} to "
-            f"{inc.state.iloc[-1]} {pct(inc.incidence_change_2036_pct_median.iloc[-1], True)}. "
+        out(f"- **{label[0].upper() + label[1:]}:** median state {signed(change.median())}; range "
+            f"{inc.state.iloc[0]} {signed(change.iloc[0])} to {inc.state.iloc[-1]} {signed(change.iloc[-1])}. "
             f"Most averted: {top('infections_averted_median', count)}. "
             f"Per 100,000 MSM per year: {top('averted_per_100k_msm_year_median', lambda x: f'{x:.1f}')}.")
     for col, name in (("averted_per_100k_msm_year_median", "per 100,000 MSM per year"),
                       ("infections_averted_median", "infections averted")):
         w = ts.pivot(index="state", columns="feedback", values=col)
         rho = w.corr(method="spearman").to_numpy()[[0, 0, 1], [1, 2, 2]]
-        out(f"- State ranking across feedback values ({name}): Spearman correlation {rho.min():.2f} to {rho.max():.2f}.")
+        out(f"- State ranking across feedback values ({name}): Spearman correlation "
+            f"{rho.min():.2f} to {rho.max():.2f}.")
     v = pd.read_csv(DATA / "fig4_variance_shares.csv").set_index("factor")
     v.columns = v.columns.astype(str)
-    names = {"burden": "baseline infection rate", "gap": "AHS points removed", "prep_per_point": "PrEP gain per AHS point"}
+    names = {"burden": "baseline infection rate", "gap": "AHS points removed",
+             "prep_per_point": "PrEP gain per AHS point"}
     for p, label in FEEDBACK.items():
         out(f"- Share of between-state variation in infections averted per MSM ({label}): "
-            + ", ".join(f"{names[f]} {100 * v.loc[f, p]:.0f}%" for f in names) + ". [source_data/fig4_variance_shares.csv]")
+            + ", ".join(f"{names[f]} {100 * v.loc[f, p]:.0f}%" for f in names)
+            + ". [source_data/fig4_variance_shares.csv]")
     out("")
     out("Sensitivity, halving AHS, pooled. [supplement/tableS_sensitivity.csv]")
     out("")
     for r in pd.read_csv(sources.SUPPLEMENT / "tableS_sensitivity.csv").itertuples():
-        out(f"- **{r.analysis}:** {ci(r.averted, r.averted_low, r.averted_high, count)} averted ({pct(r.averted_pct)}); "
-            f"2036 incidence {ci(r.incidence_pct, r.incidence_pct_low, r.incidence_pct_high, lambda x: pct(x, True))}.")
+        out(f"- **{r.analysis}:** {ci(r.averted, r.averted_low, r.averted_high, count)} averted "
+            f"({pct(r.averted_pct)}); 2036 incidence "
+            f"{ci(r.incidence_pct, r.incidence_pct_low, r.incidence_pct_high, signed)}.")
     out("")
 
 
@@ -217,17 +245,20 @@ def methods_and_supplement() -> None:
     post = idata.posterior.sizes
     out(f"- States passing the primary screen: {int(screen.primary_precision_screen.sum())}; stricter screen: "
         f"{int(screen.strict_precision_screen.sum())}. [results/02_inputs/state_screen/state_effective_n_screen.csv]")
-    out(f"- Respondent-bootstrap replicates: {BOOTSTRAP_DRAWS}; dynamic-model fits per specification: {FIT_DRAWS}; "
+    out(f"- Respondent-bootstrap replicates: {BOOTSTRAP_DRAWS}; "
+        f"prevention-system model fits per specification: {FIT_DRAWS}; "
         f"paired simulations per scenario run: {N_SAMPLES}. [config/fit.py, config/projection.py]")
     out(f"- Permitted off-diagonal pathways: {spec.component.str.startswith('Pathway regularization').sum()}. "
         "[supplement/tableS_model_specification.csv]")
-    out(f"- HIV incidence model posterior: {post['chain']} chains × {post['draw']} draws = {post['chain'] * post['draw']:,}.")
+    out(f"- HIV incidence model posterior: {post['chain']} chains × {post['draw']} draws "
+        f"= {post['chain'] * post['draw']:,}.")
     out("")
     out("## Supplement diagnostics")
     out("")
     diag = az.summary(idata, kind="diagnostics")
-    out(f"- HIV incidence model fit: {int(idata.sample_stats.diverging.sum())} divergences, maximum R-hat {diag.r_hat.max():.2f}, "
-        f"minimum bulk ESS {diag.ess_bulk.min():.0f}, minimum tail ESS {diag.ess_tail.min():.0f}. [results/02_inputs/epi_fit/posterior.nc]")
+    out(f"- HIV incidence model fit: {int(idata.sample_stats.diverging.sum())} divergences, "
+        f"maximum R-hat {diag.r_hat.max():.2f}, minimum bulk ESS {diag.ess_bulk.min():.0f}, "
+        f"minimum tail ESS {diag.ess_tail.min():.0f}. [results/02_inputs/epi_fit/posterior.nc]")
     cal = pd.read_csv(DATA / "figS_epi_calibration.csv")
     out("- HIV incidence model calibration, observed in the 90% interval (median absolute error): " + "; ".join(
         f"{r.outcome} {r.period} {100 * r.coverage_90:.0f}% ({r.median_abs_error_pct:.1f}%)" for r in cal.itertuples())
@@ -235,7 +266,8 @@ def methods_and_supplement() -> None:
     d = pd.read_csv(DATA / "figS_dynamic_fit.csv")
     d["error"] = 100 * (d.fitted_median - d.observed).abs()
     by = d.groupby("measure").agg(mae=("error", "mean"), covered=("covered", "mean")).loc[list(MEASURE_LABELS)]
-    out("- Dynamic-model fit, mean absolute error in points (share of observed values consistent with the fit): "
+    out("- Prevention-system model fit, mean absolute error in points "
+        "(share of observed values consistent with the fit): "
         + "; ".join(f"{MEASURE_LABELS[m]} {r.mae:.1f} ({100 * r.covered:.0f}%)" for m, r in by.iterrows())
         + f"; overall {100 * d.covered.mean():.0f}%. [source_data/figS_dynamic_fit.csv]")
 

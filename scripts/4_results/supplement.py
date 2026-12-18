@@ -2,9 +2,9 @@
 """Supplement: model specification table, dynamic-model fit and HIV incidence model calibration.
 
 Table S  Model specification, as fitted (pipeline/dynamic_fit.py specification and model_structure): centred-logit
-         references, state anchoring, drift and persistence regularization, the estimated pathways and their regularization, the
-         PrEP mixture (prevalence ratio, ceilings, feedback values), optimization and geographic shrinkage
-         settings (config/, results/02_inputs/).
+         references, state anchoring, drift and persistence regularization, the estimated pathways and their
+         regularization, the PrEP mixture (prevalence ratio, ceilings, feedback values), optimization and
+         geographic shrinkage settings (config/, results/02_inputs/).
 Fig. S   Pathway structure: the pathways estimated in the transition matrix by sign constraint and regularization tier,
          persistence and drift, with AHS -> PrEP (the mixture, prevalence ratio r) and PrEP -> AHS (the held
          feedback b) highlighted. A draft for the author's figure.
@@ -20,7 +20,8 @@ Fig. S   HIV incidence model calibration: observed CDC period means (new diagnos
          posterior period means with 90% intervals, primary states (scripts/3_model/02).
 
 Outputs (results/paper/supplement/): tableS_model_specification.csv; figS_pathways, figS_dynamic_fit and
-figS_epi_calibration (.png, .pdf); their data in results/paper/source_data/ (figS_dynamic_fit.csv, figS_epi_calibration.csv).
+figS_epi_calibration (.png, .pdf); their data in results/paper/source_data/ (figS_dynamic_fit.csv,
+figS_epi_calibration.csv).
 """
 
 from __future__ import annotations
@@ -75,26 +76,26 @@ def specification_table() -> pd.DataFrame:
     for i, v in enumerate(v_names):
         if not fit.drift_enabled[i]:
             rows.append(("Drift", LABELS[v], "Fixed at 0", ""))
-        elif i == prep:
-            rows.append(("Drift regularization (center, scale)", LABELS[v], f"{fit.drift_mean[i]:.2f}, {fit.drift_tau[i]:.2f}",
-                         "Growth rate of logit(P0 / ceiling) per step: random-effects mean of the observed state slopes "
-                         "(scripts/2_evidence/03)"))
         else:
-            rows.append(("Drift regularization (center, scale)", LABELS[v], f"{fit.drift_mean[i]:.2f}, {fit.drift_tau[i]:.2f}",
-                         variables.loc[v, "drift_note"]))
+            note = ("Growth rate of logit(P0 / ceiling) per step: random-effects mean of the observed state slopes "
+                    "(scripts/2_evidence/03)") if i == prep else variables.loc[v, "drift_note"]
+            rows.append(("Drift regularization (center, scale)", LABELS[v],
+                         f"{fit.drift_mean[i]:.2f}, {fit.drift_tau[i]:.2f}", note))
     for i, v in enumerate(v_names):
         if i == prep:
-            rows.append(("Persistence", LABELS[v], "Held at 1", "Logistic diffusion of P0 toward the ceiling; no inputs"))
+            rows.append(("Persistence", LABELS[v], "Held at 1",
+                         "Logistic diffusion of P0 toward the ceiling; no inputs"))
         elif np.isfinite(fit.prior_mean[i, i]):
-            rows.append(("Persistence regularization (center, scale)", LABELS[v], f"{fit.prior_mean[i, i]:.2f}, {fit.prior_tau[i, i]:.2f}",
+            rows.append(("Persistence regularization (center, scale)", LABELS[v],
+                         f"{fit.prior_mean[i, i]:.2f}, {fit.prior_tau[i, i]:.2f}",
                          variables.loc[v, "persistence_note"]))
     pathways = pd.read_csv(CONFIG / "dynamic_pathway_priors.csv")
     for _, r in pathways.iterrows():
         if not M[v_names.index(r.target), v_names.index(r.source)]:
             continue                      # the PrEP row and PrEP -> AHS are not in J (the mixture and the feedback)
         sign = {"1": "non-negative", "-1": "non-positive", "both": "either sign"}[str(r.sign)]
-        rows.append((f"Pathway regularization, {r.evidence_tier} (center, scale)", f"{LABELS[r.source]} -> {LABELS[r.target]}",
-                     f"{r.prior_mean:+.2f}, {r.prior_tau:.1f}", sign))
+        rows.append((f"Pathway regularization, {r.evidence_tier} (center, scale)",
+                     f"{LABELS[r.source]} -> {LABELS[r.target]}", f"{r.prior_mean:+.2f}, {r.prior_tau:.1f}", sign))
     ev = pd.read_csv(sources.AHS_PREP_EVIDENCE).set_index("state").loc["POOLED"]
     ceilings = pd.read_csv(sources.RESULTS / "02_inputs/prep_ceiling.csv").set_index("unit_id")["ceiling"]
     ceilings = ceilings.reindex(primary_states())
@@ -112,9 +113,11 @@ def specification_table() -> pd.DataFrame:
     opt, shrink = OptimConfig(), ShrinkageConfig()
     rows += [
         ("Objective weight", "Trajectory fit", f"{opt.wX}", ""),
-        ("Objective weight", "Stability penalty", f"{opt.w_stab:g}", "Above spectral radius 0.999 (soft)"),
+        ("Objective weight", "Stability penalty", f"{opt.w_stab:g}",
+         f"Above spectral radius {1 - opt.stability_eps:g} (soft)"),
         ("Geographic shrinkage", "Division -> nation", f"{shrink.wJ}", ""),
-        ("Geographic shrinkage", "State -> division", f"{shrink.wJ_state} x {shrink.state_n_ref:g} / n", "n = state sample size"),
+        ("Geographic shrinkage", "State -> division", f"{shrink.wJ_state} x {shrink.state_n_ref:g} / n",
+         "n = state sample size"),
         ("Bounds", "Off-diagonal pathways", f"{opt.bounds}", "Within the pathway's sign"),
         ("Bounds", "Drift", f"+/-{opt.drift_bounds}", "Centred-logit units per two-year step"),
         ("Optimizer", "L-BFGS-B", f"maxiter {opt.maxiter}, ftol {opt.ftol:g}, gtol {opt.gtol:g}", ""),
@@ -128,13 +131,15 @@ def specification_table() -> pd.DataFrame:
 
 
 PATHWAY_POS = {"stigma_gss": (0.0, 1.0), "stigma_family": (0.0, -1.0), "stigma_ahs": (2.0, 0.35),
-       "out_gid": (4.1, 1.75), "seehcp": (4.1, -0.75), "hivtest12": (4.1, -2.2),
-       "prep_used": (6.1, 0.9), "risk_behavior": (6.1, -1.3)}
-PATHWAY_NAME = {"stigma_gss": "General social\nstigma", "stigma_family": "Family stigma", "stigma_ahs": "Anticipated\nhealthcare stigma",
-        "out_gid": "Disclosure to\nprovider", "seehcp": "Healthcare\nprovider visit", "hivtest12": "HIV testing",
-        "prep_used": "PrEP use", "risk_behavior": "Condomless sex,\npartner HIV+/unknown"}
+               "out_gid": (4.1, 1.75), "seehcp": (4.1, -0.75), "hivtest12": (4.1, -2.2),
+               "prep_used": (6.1, 0.9), "risk_behavior": (6.1, -1.3)}
+PATHWAY_NAME = {"stigma_gss": "General social\nstigma", "stigma_family": "Family stigma",
+                "stigma_ahs": "Anticipated\nhealthcare stigma", "out_gid": "Disclosure to\nprovider",
+                "seehcp": "Healthcare\nprovider visit", "hivtest12": "HIV testing", "prep_used": "PrEP use",
+                "risk_behavior": "Condomless sex,\npartner HIV+/unknown"}
 PATHWAY_SIGN = {"1": style.BLUE, "-1": "#D55E00", "both": "#8c8c8c"}
-PATHWAY_TIER = {"strong": dict(ls="-", lw=2.0), "moderate": dict(ls=(0, (5, 2)), lw=1.3), "weak": dict(ls=(0, (1.2, 1.6)), lw=1.4)}
+PATHWAY_TIER = {"strong": dict(ls="-", lw=2.0), "moderate": dict(ls=(0, (5, 2)), lw=1.3),
+                "weak": dict(ls=(0, (1.2, 1.6)), lw=1.4)}
 PATHWAY_KEY = {("stigma_ahs", "prep_used"): "mixture (r)", ("prep_used", "stigma_ahs"): "feedback (b)"}
 PATHWAY_RAD = {("out_gid", "hivtest12"): -0.55, ("stigma_ahs", "prep_used"): 0.12, ("prep_used", "stigma_ahs"): 0.12}
 BOX_W, BOX_H, BOX_GAP = 1.68, 0.72, 0.06
@@ -144,7 +149,9 @@ def edge_point(c, o):
     """Where the ray from box centre c toward o leaves the box, plus a small gap."""
     c, o = np.array(c), np.array(o)
     d = o - c
-    t = min((BOX_W / 2 + BOX_GAP) / abs(d[0]) if d[0] else np.inf, (BOX_H / 2 + BOX_GAP) / abs(d[1]) if d[1] else np.inf)
+    tx = (BOX_W / 2 + BOX_GAP) / abs(d[0]) if d[0] else np.inf
+    ty = (BOX_H / 2 + BOX_GAP) / abs(d[1]) if d[1] else np.inf
+    t = min(tx, ty)
     return tuple(c + t * d)
 
 
@@ -190,13 +197,16 @@ def pathway_figure() -> plt.Figure:
         ax.text(*mid, label, ha="center", va="center", fontsize=style.FONT, color=style.INK, zorder=4)
     for v, (x, y) in PATHWAY_POS.items():
         key = v in ("stigma_ahs", "prep_used")
-        ax.add_patch(FancyBboxPatch((x - BOX_W / 2, y - BOX_H / 2), BOX_W, BOX_H, boxstyle="round,pad=0,rounding_size=0.1",
-                                    fc="white", ec=style.INK if key else style.MUTED, lw=1.4 if key else 0.8, zorder=3))
-        ax.text(x, y + (0.07 if notes[v] else 0), PATHWAY_NAME[v], ha="center", va="center", fontsize=style.FONT if key else 7.2, zorder=4,
-                fontweight="bold" if key else "normal", linespacing=1.0)
+        ax.add_patch(FancyBboxPatch((x - BOX_W / 2, y - BOX_H / 2), BOX_W, BOX_H,
+                                    boxstyle="round,pad=0,rounding_size=0.1", fc="white",
+                                    ec=style.INK if key else style.MUTED, lw=1.4 if key else 0.8, zorder=3))
+        ax.text(x, y + (0.07 if notes[v] else 0), PATHWAY_NAME[v], ha="center", va="center", fontsize=style.FONT,
+                zorder=4, fontweight="bold" if key else "normal", linespacing=1.0)
         if notes[v]:
-            ax.text(x, y - BOX_H / 2 + 0.06, notes[v], ha="center", va="bottom", fontsize=style.FONT, color=style.MUTED, zorder=4)
-    for x, label in [(0, "Upstream stigma"), (2.0, "Healthcare stigma"), (4.1, "Healthcare engagement"), (6.1, "Prevention")]:
+            ax.text(x, y - BOX_H / 2 + 0.06, notes[v], ha="center", va="bottom", fontsize=style.FONT,
+                    color=style.MUTED, zorder=4)
+    columns = [(0, "Upstream stigma"), (2.0, "Healthcare stigma"), (4.1, "Healthcare engagement"), (6.1, "Prevention")]
+    for x, label in columns:
         ax.text(x, 2.5, label, ha="center", fontsize=style.FONT, color=style.MUTED, fontweight="bold")
     ax.set_xlim(-0.85, 6.95)
     ax.set_ylim(-2.65, 2.75)
@@ -218,7 +228,7 @@ def pathway_figure() -> plt.Figure:
 def dynamic_fit() -> pd.DataFrame:
     """One-step-ahead fit of the reference model, as fitted: PrEP on the model's scale (P0 / ceiling) with the
     feedback offset on AHS; population PrEP rebuilt from the fitted P0 / ceiling and fitted AHS."""
-    z = np.load(BUNDLE, allow_pickle=True)
+    z = np.load(BUNDLE)
     v_names, units, years = z["sem_v_names"].astype(str).tolist(), z["geo_ids"].astype(str).tolist(), z["sem_obs_years"]
     ahs, prep = v_names.index("stigma_ahs"), v_names.index("prep_used")
     J, drift, anchor = z["sem_J_samples"], z["sem_drift_samples"], z["sem_anchor_logits"]   # draws x units (x ...)
@@ -232,7 +242,8 @@ def dynamic_fit() -> pd.DataFrame:
     for d in range(X.shape[0]):
         for u in range(X.shape[1]):
             offset[d, u, ahs] = feedback_input(obs[d, u, prep], obs[d, u, prep], b)
-    fitted_logit = np.einsum("duij,dujt->duit", J, X[..., :-1]) + drift[..., None] + offset[..., :-1] + anchor[..., None]
+    fitted_logit = (np.einsum("duij,dujt->duit", J, X[..., :-1]) + drift[..., None] + offset[..., :-1]
+                    + anchor[..., None])
     # pathways from PrEP act on population PrEP (models/dynamic/mixture.step_input)
     lp = logit(np.clip(obs[:, :, prep], LOGIT_EPS, 1 - LOGIT_EPS), LOGIT_EPS)
     shift = lp - lp.mean(-1, keepdims=True) - X[:, :, prep]                                   # draws x units x T
@@ -266,13 +277,15 @@ def dynamic_fit_figure(fit: pd.DataFrame) -> plt.Figure:
         for year, color in colors.items():
             e = d[d["year"].eq(year)]
             ax.errorbar(100 * e["observed"], 100 * e["fitted_median"],
-                        yerr=[100 * (e["fitted_median"] - e["fitted_low"]), 100 * (e["fitted_high"] - e["fitted_median"])],
+                        yerr=[100 * (e["fitted_median"] - e["fitted_low"]),
+                              100 * (e["fitted_high"] - e["fitted_median"])],
                         fmt="o", ms=2.5, color=color, elinewidth=0.4, alpha=0.8, label=str(year))
         lo = 100 * min(d["observed"].min(), d["fitted_low"].min())
         hi = 100 * max(d["observed"].max(), d["fitted_high"].max())
         ax.plot([lo, hi], [lo, hi], color=style.MUTED, lw=0.8, ls="--", zorder=0)
         mae = 100 * np.mean(np.abs(d["observed"] - d["fitted_median"]))
-        ax.set_title(f"{textwrap.fill(LABELS[measure], 26)}\nMAE {mae:.1f} pp (sampling SD {100 * d['observed_sd'].median():.1f})\n"
+        sd = 100 * d["observed_sd"].median()
+        ax.set_title(f"{textwrap.fill(LABELS[measure], 26)}\nMAE {mae:.1f} pp (sampling SD {sd:.1f})\n"
                      f"{100 * d['covered'].mean():.0f}% consistent with the fit", loc="left", fontsize=style.FONT)
         ax.tick_params(labelsize=style.FONT)
     fig.supxlabel("Observed (%)", fontsize=style.FONT)

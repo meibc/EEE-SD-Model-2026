@@ -12,16 +12,19 @@ SUPPLEMENT = PAPER / "supplement"
 SOURCE_DATA = PAPER / "source_data"
 
 INPUT_DRAWS = RESULTS / "02_inputs/state_inputs.npz"
-INPUT_DRAWS_UNADJUSTED = RESULTS / "02_inputs/state_inputs_ahs_unadjusted.npz"   # AHS not adjusted for the 2022 item change
+# AHS not adjusted for the 2022 item change
+INPUT_DRAWS_UNADJUSTED = RESULTS / "02_inputs/state_inputs_ahs_unadjusted.npz"
 PRIMARY_STATES = RESULTS / "02_inputs/state_screen/primary_states.csv"
-CELL_PRECISION = RESULTS / "02_inputs/state_bootstrap/cell_precision.csv"   # Kish effective n by state, period and measure (scripts/1_data/04)
+# Kish effective n by state, period and measure (scripts/1_data/04)
+CELL_PRECISION = RESULTS / "02_inputs/state_bootstrap/cell_precision.csv"
 AHS_PREP_EVIDENCE = RESULTS / "02_inputs/ahs_prep_evidence.csv"
 WORDING = RESULTS / "02_inputs/wording"
-MSM_POPULATION = ROOT / "inputs/msm_state_population.csv"          # fixed state MSM population (read by scripts/1_data/02 and 03)
+# Fixed state MSM population (also read by scripts/1_data/02 and 03)
+MSM_POPULATION = ROOT / "inputs/msm_state_population.csv"
 
 PRIMARY_FITS = RESULTS / "03_fits/primary"                                    # fits/, bundles/ <primary_fb_*>
 PRIMARY_SCENARIOS = RESULTS / "04_scenarios/primary"                          # <primary_fb_*>/
-SENSITIVITY = RESULTS / "05_sensitivity/specifications"                       # fits/, bundles/, scenarios/<specification>/
+SENSITIVITY = RESULTS / "05_sensitivity/specifications"                       # fits/, bundles/, scenarios/<spec>/
 FEEDBACK_PROFILE = RESULTS / "05_sensitivity/feedback_profile"                # scripts/3_model/06
 
 # Scenario runs (scripts/3_model/05, every two-year step 2026-2036) by PrEP -> AHS feedback value b. Main set in

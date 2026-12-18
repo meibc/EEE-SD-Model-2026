@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
-"""Supplement: dose-response of the two AHS strategies (the comparison behind Fig. 3B across intervention sizes).
+"""Supplement: dose-response of the two AHS strategies (the comparison in Fig. 3 across intervention sizes).
 
 Fig. S   Infections averted 2025-2036, summed over the primary states within each draw, against intervention
          size (10-100%), for reducing anticipated healthcare stigma (AHS) by that share of its 2024 level and for
          stigma-resilient services closing that share of the PrEP gap for men with AHS (1 - r), AHS unchanged;
          one panel per PrEP -> AHS feedback value; median and 95% interval across draws. Both strategies scale the
-         same term, A(1 - r), so without feedback the two curves coincide at every size, and at 100% they meet for
-         every feedback value (both give all men the PrEP use of men without AHS). AHS cuts are set from the 2024
-         level and held, so a 0% cut is holding AHS at its 2024 level (the paper's hold scenario), which already
-         averts infections when AHS would otherwise rise (positive feedback). The dotted line marks
+         same term, A(1 - r), and at 100% they meet for every feedback value (both give all men the PrEP use of men
+         without AHS). AHS cuts are set from the 2024 level and held, so a 0% cut is holding AHS at its 2024 level
+         (the paper's hold scenario), which averts infections whenever baseline AHS rises: slightly without
+         feedback, more with positive feedback. Without feedback the two curves therefore differ at small sizes
+         and nearly coincide from about 40% up (equal at 50% to within 1%). The dotted line marks
          halving AHS; the services size that averts as many infections is the equivalent size (per draw, by linear
          interpolation on that draw's services curve; median and 95% interval in the source data).
          Equal percentages are not equal effort or cost.
 
-Inputs: results/04_scenarios/dose_response/<primary_fb_*>/ (scripts/3_model/05 with config.interventions.DOSE_SCENARIOS).
+Inputs: results/04_scenarios/dose_response/<primary_fb_*>/ (scripts/3_model/05 with
+config.interventions.DOSE_SCENARIOS).
 Outputs: results/paper/supplement/figS_dose_response.{png,pdf}; in results/paper/source_data/,
 figS_dose_response.csv (averted by feedback, strategy and size) and figS_dose_equivalence.csv.
 """
@@ -31,11 +33,12 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from config.interventions import DOSE_LEVELS  # noqa: E402
 from reporting import sources, style  # noqa: E402
-from reporting.summaries import interval, primary_states  # noqa: E402
+from reporting.summaries import END_YEAR, interval, primary_states  # noqa: E402
 
 DOSE = sources.RESULTS / "04_scenarios/dose_response"
 RUNS = {k: DOSE / p.name for k, p in sources.FEEDBACK.items()}
-STRATEGIES = {"ahs": ("-", "o", "Reduce anticipated healthcare stigma"), "services": ("--", "s", "Stigma-resilient services")}
+STRATEGIES = {"ahs": ("-", "o", "Reduce anticipated healthcare stigma"),
+              "services": ("--", "s", "Stigma-resilient services")}
 
 
 def averted_draws() -> pd.DataFrame:
@@ -44,7 +47,7 @@ def averted_draws() -> pd.DataFrame:
     states, rows = primary_states(), []
     for feedback, path in RUNS.items():
         e = pd.read_csv(path / "scenario_endpoint_epi_draws.csv.gz")
-        e = e[e["unit_id"].isin(states) & e["variable"].eq("incidence_cumulative") & e["year"].eq(e["year"].max())
+        e = e[e["unit_id"].isin(states) & e["variable"].eq("incidence_cumulative") & e["year"].eq(END_YEAR)
               & e["scenario"].str.startswith("dose_")]
         t = e.groupby(["scenario", "draw"])[["baseline", "scenario_value"]].sum()
         a = (t["baseline"] - t["scenario_value"]).rename("averted").reset_index()
@@ -53,11 +56,12 @@ def averted_draws() -> pd.DataFrame:
     d = pd.concat(rows, ignore_index=True)
     # Size 0: services is the baseline (zero); an AHS cut of 0% still holds AHS at its 2024 level, i.e. the paper's
     # ahs_no_worsening scenario (same bundle and seed, so the draws are paired)
-    zero = d.loc[d["strategy"].eq("services"), ["feedback", "strategy", "draw"]].drop_duplicates().assign(size=0, averted=0.0)
+    zero = (d.loc[d["strategy"].eq("services"), ["feedback", "strategy", "draw"]].drop_duplicates()
+            .assign(size=0, averted=0.0))
     held = []
     for feedback, path in sources.FEEDBACK.items():
         e = pd.read_csv(path / "scenario_endpoint_epi_draws.csv.gz")
-        e = e[e["unit_id"].isin(states) & e["variable"].eq("incidence_cumulative") & e["year"].eq(e["year"].max())
+        e = e[e["unit_id"].isin(states) & e["variable"].eq("incidence_cumulative") & e["year"].eq(END_YEAR)
               & e["scenario"].eq("ahs_no_worsening")]
         t = e.groupby("draw")[["baseline", "scenario_value"]].sum()
         held.append((t["baseline"] - t["scenario_value"]).rename("averted").reset_index()
@@ -67,7 +71,8 @@ def averted_draws() -> pd.DataFrame:
 
 def summary(d: pd.DataFrame) -> pd.DataFrame:
     keys = ["feedback", "strategy", "size"]
-    return pd.DataFrame.from_dict({k: interval(g["averted"]) for k, g in d.groupby(keys)}, orient="index").rename_axis(keys)
+    return (pd.DataFrame.from_dict({k: interval(g["averted"]) for k, g in d.groupby(keys)}, orient="index")
+            .rename_axis(keys))
 
 
 def equivalence(d: pd.DataFrame, target: int = 50) -> pd.DataFrame:
@@ -108,7 +113,7 @@ def figure(s: pd.DataFrame, eq: pd.DataFrame) -> plt.Figure:
         if np.isfinite(e):
             ax.plot([e, e], [0, goal], color=style.MUTED, lw=0.8, ls=":")
             ax.annotate(f"services ≈ {e:.0f}%", xy=(e, goal), xytext=(4, -12), textcoords="offset points",
-                        color=style.MUTED, fontsize=style.FONT - 1)
+                        color=style.MUTED, fontsize=style.FONT)
         ax.set_title(style.LABELS[feedback])
         ax.set_xlim(0, 102)
         ax.set_ylim(0, ymax)

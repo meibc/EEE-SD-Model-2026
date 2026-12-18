@@ -47,7 +47,7 @@ def composition(A: np.ndarray, P: np.ndarray, r: np.ndarray, w: np.ndarray) -> t
 def projected() -> pd.DataFrame:
     """AHS among all men and among non-users (percent), their ratio and PrEP, primary states combined, per draw
     and year: observed periods (the same for every run), then each run's projection."""
-    bundle = np.load(sources.REFERENCE_BUNDLE, allow_pickle=True)
+    bundle = np.load(sources.REFERENCE_BUNDLE)
     geo, v = bundle["geo_ids"].astype(str).tolist(), bundle["sem_v_names"].astype(str).tolist()
     years = [int(y) for y in bundle["sem_obs_years"]]
     states = primary_states()
@@ -66,7 +66,8 @@ def projected() -> pd.DataFrame:
         for arm, col in (("no_intervention", "baseline"), ("ahs_halved", "scenario_value")):
             for y, g in d.groupby("year"):
                 wide = g.pivot_table(index="draw", columns=["variable", "unit_id"], values=col)
-                series[(f"{f}_{arm}", int(y))] = (wide["stigma_ahs"][states].to_numpy(), wide["prep_used"][states].to_numpy())
+                series[(f"{f}_{arm}", int(y))] = (wide["stigma_ahs"][states].to_numpy(),
+                                                  wide["prep_used"][states].to_numpy())
     rows = []
     for (run, year), (A, P) in series.items():
         a_all, a_non = composition(A, P, r, w)
@@ -98,11 +99,13 @@ def figure(proj: pd.DataFrame) -> plt.Figure:
     ax.plot(xn, yn, color=c, lw=2.2, marker="o", ms=4)
     for x, y, yr in zip(xn, yn, years):            # years along the non-user line
         if yr in (2018, 2024, 2030, 2036):
-            ax.text(x, y + 0.6, PERIOD_LABELS.get(yr, str(yr)), fontsize=style.FONT, color=style.MUTED, ha="center", va="bottom")
+            ax.text(x, y + 0.6, PERIOD_LABELS.get(yr, str(yr)), fontsize=style.FONT, color=style.MUTED,
+                    ha="center", va="bottom")
     ax.text(xn[-1] + 1.0, yn[-1], "Among PrEP non-users", fontsize=style.FONT, color=c, va="center", fontweight="bold")
     ax.text(xa[-1] + 1.0, ya[-1], "Among all men", fontsize=style.FONT, color=c, va="center")
     ax.text(xa[k] / 2, 1.0, "Observed", fontsize=style.FONT, color=style.MUTED, ha="center")
-    ax.text((xa[k] + xa[-1]) / 2, 1.0, "Projected, no intervention", fontsize=style.FONT, color=style.MUTED, ha="center")
+    ax.text((xa[k] + xa[-1]) / 2, 1.0, "Projected, no intervention", fontsize=style.FONT, color=style.MUTED,
+            ha="center")
     ax.set_xlim(0, 71)
     ax.spines["bottom"].set_bounds(0, 60)
     ax.set_xticks(range(0, 61, 10))
@@ -119,7 +122,8 @@ def main() -> None:
     proj = projected()
     proj.to_csv(DATA / "figS_nonusers_projected.csv", index=False)
     style.save(figure(proj), SUPPLEMENT / "figS_nonusers")
-    t = proj[proj["year"].isin([2018, 2024, 2036])].pivot_table(index=["run", "year"], columns="measure", values="median", sort=False)
+    t = proj[proj["year"].isin([2018, 2024, 2036])].pivot_table(index=["run", "year"], columns="measure",
+                                                                  values="median", sort=False)
     print(t.round(2).to_string())
 
 

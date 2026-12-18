@@ -14,9 +14,10 @@ Fig. 3   HIV infections averted 2025-2036, summed over the primary states within
 Fig. S   Change in annual HIV incidence over 2024-2036, pooled over the primary states, relative to the paired
          baseline, for the three scenarios at each feedback value (the time course behind Fig. 3).
 
-Outputs: results/paper/main/fig2_ahs_projections.{png,pdf} and fig3_hiv_infections_averted.{png,pdf}; results/paper/supplement/figS_incidence_trajectories.{png,pdf};
-in results/paper/source_data/, fig3_ahs_observed.csv, fig3_ahs_trajectories.csv, fig3_averted.csv,
-fig3_strategy_difference.csv (halving AHS minus services, paired within draws) and fig3_incidence_trajectories.csv.
+Outputs: results/paper/main/fig2_ahs_projections.{png,pdf} and fig3_hiv_infections_averted.{png,pdf};
+results/paper/supplement/figS_incidence_trajectories.{png,pdf}; in results/paper/source_data/, fig3_ahs_observed.csv,
+fig3_ahs_trajectories.csv, fig3_averted.csv, fig3_strategy_difference.csv (halving AHS minus services, paired
+within draws) and fig3_incidence_trajectories.csv.
 """
 
 from __future__ import annotations
@@ -32,7 +33,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from reporting import sources, style  # noqa: E402
 from data.state_inputs import StateInputs  # noqa: E402
-from reporting.summaries import interval, primary_states  # noqa: E402
+from reporting.summaries import END_YEAR, interval, primary_states  # noqa: E402
 
 MAIN, SUPPLEMENT, DATA = sources.MAIN, sources.SUPPLEMENT, sources.SOURCE_DATA
 START_YEAR = 2024
@@ -47,7 +48,8 @@ AVERTED_RUNS = sources.FEEDBACK
 AVERTED_X = sources.FEEDBACK_VALUES
 AVERTED_STYLE = {"halve_ahs": ("-", "o", "Halve anticipated\nhealthcare stigma", -0.005),
                  "resilient_services": ("--", "s", "Stigma-resilient services", 0.005),
-                 "ahs_no_worsening": (":", "D", "Hold anticipated healthcare\nstigma at its 2024 level", -0.005)}   # line, marker, label, x dodge
+                 "ahs_no_worsening": (":", "D", "Hold anticipated healthcare\nstigma at its 2024 level", -0.005)}
+# (line style, marker, label, x dodge)
 
 
 def _summarize(values: pd.Series, keys: list[str]) -> pd.DataFrame:
@@ -75,7 +77,8 @@ def observed_ahs(path: Path = sources.INPUT_DRAWS) -> pd.DataFrame:
     x = 100 * inputs.observed_draws[:, cols, inputs.v_names.index("stigma_ahs")]       # draw x state x period
     w = msm_weights().to_numpy()
     pooled_draws = np.einsum("dsp,s->dp", x, w / w.sum())
-    return pd.DataFrame({int(y): interval(pooled_draws[:, i]) for i, y in enumerate(inputs.years)}).T.rename_axis("year")
+    summary = {int(y): interval(pooled_draws[:, i]) for i, y in enumerate(inputs.years)}
+    return pd.DataFrame(summary).T.rename_axis("year")
 
 
 def ahs_trajectories(runs: dict[str, Path]) -> pd.DataFrame:
@@ -87,8 +90,9 @@ def ahs_trajectories(runs: dict[str, Path]) -> pd.DataFrame:
         s = pd.read_csv(path / "scenario_endpoint_dynamic_draws.csv.gz")
         s = s[s["unit_id"].isin(states) & s["variable"].eq("stigma_ahs") & s["scenario"].eq("halve_ahs")]
         per_draw = 100 * pooled(s, ["year", "draw"], ["baseline", "scenario_value"])
-        out[feedback] = pd.concat({arm: _summarize(per_draw[col], ["year"]) for arm, col in
-                                   {"no_intervention": "baseline", "ahs_halved": "scenario_value"}.items()}, names=["arm"])
+        arms = {"no_intervention": "baseline", "ahs_halved": "scenario_value"}
+        out[feedback] = pd.concat({arm: _summarize(per_draw[col], ["year"]) for arm, col in arms.items()},
+                                  names=["arm"])
     return pd.concat(out, names=["feedback"])
 
 
@@ -113,7 +117,7 @@ def averted_draws(runs: dict[str, Path]) -> pd.Series:
     for feedback, path in runs.items():
         e = pd.read_csv(path / "scenario_endpoint_epi_draws.csv.gz")
         e = e[e["unit_id"].isin(states) & e["variable"].eq("incidence_cumulative") & e["scenario"].isin(SCENARIOS)
-              & e["year"].eq(e["year"].max())]
+              & e["year"].eq(END_YEAR)]
         t = e.groupby(["scenario", "draw"])[["baseline", "scenario_value"]].sum()
         out[feedback] = t["baseline"] - t["scenario_value"]
     return pd.concat(out, names=["feedback"])
@@ -144,19 +148,19 @@ def ahs_figure(ahs: pd.DataFrame, obs: pd.DataFrame, measured: pd.DataFrame | No
     fig, a = plt.subplots(figsize=(style.WIDTH, 3.0))
     fig.subplots_adjust(left=0.11, right=0.98, top=0.97, bottom=0.12)
     a.axvspan(FIRST_YEAR - 0.5, START_YEAR, color="#f4f4f4", zorder=0, lw=0)
-    a.errorbar(obs.index, obs["median"], yerr=[obs["median"] - obs["low"], obs["high"] - obs["median"]], color=style.OBSERVED,
-               marker="D", ms=3.5, lw=1.6, elinewidth=0.8, capsize=0, zorder=4)
+    a.errorbar(obs.index, obs["median"], yerr=[obs["median"] - obs["low"], obs["high"] - obs["median"]],
+               color=style.OBSERVED, marker="D", ms=3.5, lw=1.6, elinewidth=0.8, capsize=0, zorder=4)
     if measured is not None:
         o = measured
         a.errorbar(o.index + 0.15, o["median"], yerr=[o["median"] - o["low"], o["high"] - o["median"]], color=c_un,
                    marker="s", ms=3.2, mfc="white", lw=1.2, ls="--", elinewidth=0.7, capsize=0, zorder=4)
         a.text(START_YEAR - 0.2, o.loc[START_YEAR, "median"] + 0.6, "As measured", fontsize=style.FONT, color=c_un,
                ha="right", va="bottom")
-        a.text(START_YEAR - 0.2, observed - 1.4, "Wording-adjusted\n(model input)", fontsize=style.FONT, color=style.OBSERVED,
-               ha="right", va="top")
+        a.text(START_YEAR - 0.2, observed - 1.4, "Wording-adjusted\n(model input)", fontsize=style.FONT,
+               color=style.OBSERVED, ha="right", va="top")
     else:
-        a.text(START_YEAR - 0.2, observed - 1.4, "Observed\n(wording-adjusted)", fontsize=style.FONT, color=style.OBSERVED,
-               ha="right", va="top")
+        a.text(START_YEAR - 0.2, observed - 1.4, "Observed\n(wording-adjusted)", fontsize=style.FONT,
+               color=style.OBSERVED, ha="right", va="top")
     a.text(2021, 0.6, "Observed", fontsize=style.FONT, color=style.MUTED, ha="center")
     a.text(2025.2, 0.6, "Projected", fontsize=style.FONT, color=style.MUTED, ha="left")
     halved = ahs.loc[("0", "ahs_halved")]

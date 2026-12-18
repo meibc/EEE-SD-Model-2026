@@ -45,9 +45,11 @@ STATE_COLUMNS = {
 }
 SCREEN_COLUMNS = {
     "state": "State", "n_complete_cells": "Complete cells (of 32)", "min_cell_neff": "Minimum n_eff",
-    "q25_cell_neff": "25th percentile n_eff", "median_cell_neff": "Median n_eff", "q75_cell_neff": "75th percentile n_eff",
-    "max_cell_neff": "Maximum n_eff", "primary_precision_screen": "Primary set (24 states)",
-    "median55_precision_screen": "Less restrictive set (25 states)", "strict_precision_screen": "Stricter set (22 states)",
+    "q25_cell_neff": "25th percentile n_eff", "median_cell_neff": "Median n_eff",
+    "q75_cell_neff": "75th percentile n_eff", "max_cell_neff": "Maximum n_eff",
+    "primary_precision_screen": "Primary set (24 states)",
+    "median55_precision_screen": "Less restrictive set (25 states)",
+    "strict_precision_screen": "Stricter set (22 states)",
 }
 PAIRED_COLUMNS = {
     "specification": "Specification", "feedback": "Feedback b",
@@ -59,9 +61,10 @@ PAIRED_COLUMNS = {
 }
 README = [
     ("Supplementary Data", "Tables accompanying the Supplementary Methods (aggregates only)."),
-    ("State results", "Halving anticipated healthcare stigma (AHS), by state and feedback setting: infections averted "
-     "2025–2036, as a percentage of baseline and per 100,000 MSM per year; change in 2036 incidence; AHS in 2023–2024 "
-     "and baseline AHS in 2036. Medians and 95% intervals across 500 linked draws (Supplementary Methods S4–S5)."),
+    ("State results", "Halving anticipated healthcare stigma (AHS), by state and feedback setting: infections "
+     "averted 2025–2036, as a percentage of baseline and per 100,000 MSM per year; change in 2036 incidence; AHS in "
+     "2023–2024 and baseline AHS in 2036. Medians and 95% intervals across 500 linked draws "
+     "(Supplementary Methods S4–S5)."),
     ("State screen", "Survey precision for every state with AMIS data: complete state-period-measure cells and the "
      "distribution of cell-specific Kish effective sample sizes (n_eff), with membership of the primary, less "
      "restrictive and stricter sets (Supplementary Methods S1.7; Supplementary Table S3)."),
@@ -72,13 +75,11 @@ README = [
 
 def main() -> None:
     state = pd.read_csv(SUPPLEMENT / "tableS_state_effects.csv")
-    state["feedback"] = state["feedback"].map(FEEDBACK_LABEL)
-    for c in ("ahs_2024_observed", "ahs_2036_median", "ahs_2036_low", "ahs_2036_high"):
-        if state[c].max() <= 1:
-            state[c] = 100 * state[c]
+    state["feedback"] = state["feedback"].map(FEEDBACK_LABEL)          # AHS columns are already percent
     state = state[list(STATE_COLUMNS)].rename(columns=STATE_COLUMNS)
     screen = pd.read_csv(SCREEN)[list(SCREEN_COLUMNS)].rename(columns=SCREEN_COLUMNS)
-    paired = pd.read_csv(SUPPLEMENT / "tableS12_sensitivity_paired.csv")[list(PAIRED_COLUMNS)].rename(columns=PAIRED_COLUMNS)
+    paired = pd.read_csv(SUPPLEMENT / "tableS12_sensitivity_paired.csv")
+    paired = paired[list(PAIRED_COLUMNS)].rename(columns=PAIRED_COLUMNS)
     out = SUPPLEMENT / "Supplementary_Data.xlsx"
     with pd.ExcelWriter(out) as xl:
         pd.DataFrame(README, columns=["Sheet", "Contents"]).to_excel(xl, sheet_name="README", index=False)
