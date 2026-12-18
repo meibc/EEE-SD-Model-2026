@@ -6,15 +6,19 @@ from models.epi.params import POST_YEAR, RISK_BASELINE_FLOOR, RISK_RATIO_BOUNDS,
 
 class EpiPredictor:
     """Discrete-time dynamic HIV incidence and diagnosis model."""
-    
+
     def __init__(self, params: EpiParams):
         self.params = params
-    
+
     def predict(self, inputs: EpiInputs, unit_id: str) -> EpiOutput:
-        """Run simulation."""
+        """Annual incidence, diagnoses and undiagnosed stock with the fitted equations (pipeline/epi_fit.py).
+
+        Each year's infections join the undiagnosed stock the following year. The fit also caps
+        diagnoses at the stock; delta < 1, so that cap never binds and is omitted here.
+        """
         p = self.params
         T = len(inputs.years)
-        
+
         # Incidence (as calibrated, pipeline/epi_fit.py):
         # Inc_t = beta_s * no_vs_{s,t} * (1 - prep_t) * (risk_t / risk0_s) ** alpha
         prep_on_count = inputs.prep_on * inputs.N_elig
@@ -28,19 +32,18 @@ class EpiPredictor:
         post_indicator = (np.asarray(inputs.years, dtype=int) >= POST_YEAR).astype(float)
         diagnosis_multiplier = 1.0 + post_indicator * (float(p.post_multiplier) - 1.0)
         delta = 1 - np.exp(-p.kdx * inputs.hiv_testing * diagnosis_multiplier)
-        
-        # Initialize
+
+        # U_t = U_{t-1} + Inc_{t-1} - Dx_{t-1};  Dx_t = delta_t * U_t
         undiagnosed = np.zeros(T)
         diagnosed = np.zeros(T)
-        
+
         undiagnosed[0] = p.U0
         diagnosed[0] = np.maximum(0, p.U0 * delta[0])
-        
-        # Simulate
+
         for t in range(1, T):
             undiagnosed[t] = np.maximum(0, undiagnosed[t-1] + incidence[t-1] - diagnosed[t-1])
             diagnosed[t] = np.maximum(0, undiagnosed[t] * delta[t])
-        
+
         return EpiOutput(
             unit_id=unit_id,
             years=inputs.years,

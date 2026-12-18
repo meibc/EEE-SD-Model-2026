@@ -6,8 +6,10 @@ For every state with AMIS and CDC data, fits
     U_{s,t+1}   = U_{s,t} + Inc_{s,t} - Dx_{s,t},     Dx_{s,t} = delta_{s,t} * U_{s,t}
     delta_{s,t} = 1 - exp(-kappa_s * test_{s,t} * m_{s,t}),  m = post_multiplier_s from 2021
 
-with beta and kappa hierarchical by Census division, one bounded alpha shared by all
-states, and U0 = rho_s * estimated prevalence in the first year. The likelihood is
+with beta and kappa hierarchical by Census division (beta's state deviations scaled by
+state population), one alpha in (0, ALPHA_UPPER) shared by all states, U0 = rho_s *
+estimated prevalence in the first year (logit rho with a fixed between-state scale), and
+post_multiplier lognormal around a national mean. The likelihood is
 CDC estimated incidence (negative binomial, annual, 2020 excluded) and MSM
 diagnoses (lognormal on period means).
 
@@ -87,6 +89,10 @@ ALPHA_CENTRE = 0.06
 KAPPA_CENTRE = 0.5
 RHO_CENTRE = 0.18
 POST_MULTIPLIER_CENTRE = 1.4
+# Fixed scales: free versions were not identifiable (rho with kappa and U0) or collapsed
+# toward zero (the diagnosis error) in pilot fits.
+RHO_LOGIT_SD = 0.15                      # between-state scale of logit rho
+DX_PERIOD_SD = 0.10                      # log-scale tolerance on diagnosis period means
 
 
 # =============================================================================
@@ -95,7 +101,7 @@ POST_MULTIPLIER_CENTRE = 1.4
 
 @dataclass(frozen=True)
 class HierarchicalEpiFitConfig:
-    """Configuration for the long-running hierarchical epi calibration."""
+    """Paths and sampler settings for the HIV incidence model calibration."""
 
     input_draws_path: Path = RESULTS / "02_inputs/state_inputs.npz"
     cdc_stocks_path: Path = RESULTS / "00_cdc/cdc_stocks.csv"
@@ -116,6 +122,14 @@ class HierarchicalEpiFitConfig:
 
 @dataclass(frozen=True)
 class HierarchicalEpiInputs:
+    """Fit inputs: state and year arrays (state x fit year unless noted) plus the observed targets.
+
+    exposure is not-virally-suppressed x (1 - PrEP); log_risk_ratio is log(risk / risk_baseline)
+    within RISK_RATIO_BOUNDS; p_test is HIV testing; inc_* index the annual incidence observations
+    (2020 excluded); period_idx gives the fit-year positions of each diagnosis period;
+    state_freedom is the multiplier on beta's state deviations (supplement f_g).
+    """
+
     geos: list[str]
     model_years: np.ndarray
     div_id: np.ndarray
@@ -183,7 +197,8 @@ def build_hierarchical_epi_inputs(config: HierarchicalEpiFitConfig) -> Hierarchi
     geos = [g for g, k in zip(candidates, keep) if k]
     excluded = [g for g, k in zip(candidates, keep) if not k]
     if excluded:
-        print(f"Excluded from the epi fit (incomplete CDC data {stock_years[0]}-{stock_years[n_years - 1]}): {excluded}")
+        window = f"{stock_years[0]}-{stock_years[n_years - 1]}"
+        print(f"Excluded from the epi fit (incomplete CDC data {window}): {excluded}")
     if not geos or n_years < 2:
         raise ValueError("No states with complete CDC data; inspect cdc_stocks.csv")
     fit_cdc = fit_cdc[keep]
@@ -227,7 +242,7 @@ def build_hierarchical_epi_inputs(config: HierarchicalEpiFitConfig) -> Hierarchi
     unique_div = sorted(np.unique(raw_div).tolist())
     div_id = np.searchsorted(unique_div, raw_div)
     pop = np.array([STATE_POPS[g] for g in geos], dtype=float)
-    state_freedom = 0.2 + 0.8 * np.minimum(np.sqrt(pop / pop.max()), 1.0)
+    state_freedom = 0.2 + 0.8 * np.sqrt(pop / pop.max())          # 1 for the largest state
 
     return HierarchicalEpiInputs(
         geos=geos,
@@ -255,6 +270,7 @@ def build_hierarchical_epi_inputs(config: HierarchicalEpiFitConfig) -> Hierarchi
 # =============================================================================
 
 def sample_settings(config: HierarchicalEpiFitConfig) -> dict:
+    """pm.sample arguments for the quick or full run."""
     if config.run_mode not in ("quick", "full"):
         raise ValueError("run_mode must be 'quick' or 'full'")
     settings = {k: getattr(config, f"{config.run_mode}_{k}") for k in ("draws", "tune", "chains", "cores")}
@@ -311,15 +327,13 @@ def fit_hierarchical_epi_model(config: HierarchicalEpiFitConfig) -> Path:
             mu_beta_div[inputs.div_id] + sigma_beta * state_freedom * z_beta,
             dims="state",
         )
-        beta_inc = pm.Deterministic("beta_inc", pt.exp(log_beta_inc), dims="state")
+        pm.Deterministic("beta_inc", pt.exp(log_beta_inc), dims="state")
 
         # One bounded risk-behavior elasticity shared by all states. State-specific
         # alpha variation was not identifiable in the all-state pilot.
         mu_alpha_logit = pm.Normal("mu_alpha_logit", mu=logit(ALPHA_CENTRE / ALPHA_UPPER, 1e-9), sigma=0.35)
         alpha_global = pm.Deterministic("alpha_global", ALPHA_UPPER * pm.math.sigmoid(mu_alpha_logit))
-        alpha = pm.Deterministic(
-            "alpha", pt.ones(G) * alpha_global, dims="state"
-        )
+        alpha = pm.Deterministic("alpha", pt.ones(G) * alpha_global, dims="state")
 
         mu_log_kappa_div = pm.Normal("mu_log_kappa_div", mu=np.log(KAPPA_CENTRE), sigma=0.5, dims="division")
         sigma_log_kappa = pm.HalfNormal("sigma_log_kappa", 0.35)
@@ -333,18 +347,14 @@ def fit_hierarchical_epi_model(config: HierarchicalEpiFitConfig) -> Path:
 
         mu_logit_rho = pm.Normal("mu_logit_rho", mu=logit(RHO_CENTRE, 1e-9), sigma=0.35)
         z_rho = pm.Normal("z_rho", 0, 1, dims="state")
-        # Fix the state-deviation scale because rho, kappa, and U0 were not
-        # separately identifiable with a free hierarchy scale.
-        rho_logit_sd = 0.15
-        rho = pm.Deterministic(
-            "rho", pm.math.sigmoid(mu_logit_rho + rho_logit_sd * z_rho), dims="state"
-        )
+        rho = pm.Deterministic("rho", pm.math.sigmoid(mu_logit_rho + RHO_LOGIT_SD * z_rho), dims="state")
         U0 = pm.Deterministic("U0", rho * inputs.prevalence0, dims="state")
 
         mu_log_post = pm.Normal("mu_log_post", mu=np.log(POST_MULTIPLIER_CENTRE), sigma=0.30)
         sigma_log_post = pm.HalfNormal("sigma_log_post", 0.20)
         z_post = pm.Normal("z_post", 0, 1, dims="state")
-        post_multiplier = pm.Deterministic("post_multiplier", pt.exp(mu_log_post + sigma_log_post * z_post), dims="state")
+        post_multiplier = pm.Deterministic("post_multiplier", pt.exp(mu_log_post + sigma_log_post * z_post),
+                                           dims="state")
 
         log_inc = (
             log_beta_inc[:, None]
@@ -380,15 +390,13 @@ def fit_hierarchical_epi_model(config: HierarchicalEpiFitConfig) -> Path:
             dims=("state", "period"),
         )
 
-        # The freely estimated diagnosis-period error collapsed toward zero in
-        # pilot fits. The production model uses a fixed 10% log-scale tolerance.
-        sigma_dx_period = 0.10
         phi_inc = pm.HalfNormal("phi_inc", 15.0)
         dx_period_obs = inputs.period_targets.pivot(index="state", columns="period", values="dx_obs")
-        pm.LogNormal("dx_period_lik", mu=pt.log(dx_period_mu), sigma=sigma_dx_period,
+        pm.LogNormal("dx_period_lik", mu=pt.log(dx_period_mu), sigma=DX_PERIOD_SD,
                      observed=dx_period_obs.loc[inputs.geos, inputs.period_labels].to_numpy(),
                      dims=("state", "period"))
-        pm.NegativeBinomial("inc_lik", mu=Inc[inputs.inc_g_idx, inputs.inc_t_idx], alpha=phi_inc, observed=inputs.inc_obs_vec)
+        pm.NegativeBinomial("inc_lik", mu=Inc[inputs.inc_g_idx, inputs.inc_t_idx], alpha=phi_inc,
+                            observed=inputs.inc_obs_vec)
 
         start = time.time()
         idata = pm.sample(
@@ -464,6 +472,7 @@ def write_epi_bundle(posterior, inputs: HierarchicalEpiInputs, output_path: Path
 # =============================================================================
 
 def _posterior_q(posterior, name: str) -> np.ndarray:
+    """5th, 50th and 95th posterior percentiles of a state x period quantity (quantile x state x period)."""
     arr = posterior[name].stack(sample=("chain", "draw")).transpose("state", "period", "sample").values
     return np.quantile(arr, [0.05, 0.50, 0.95], axis=-1)
 
@@ -473,7 +482,8 @@ def summarize_hierarchical_epi_fit(idata, inputs: HierarchicalEpiInputs) -> pd.D
 
     targets = inputs.period_targets.set_index(["state", "period"])
     rows = []
-    for outcome, obs_col, mu_name in [("diagnoses", "dx_obs", "dx_period_mu"), ("incidence", "inc_obs", "inc_period_mu")]:
+    outcomes = [("diagnoses", "dx_obs", "dx_period_mu"), ("incidence", "inc_obs", "inc_period_mu")]
+    for outcome, obs_col, mu_name in outcomes:
         q = _posterior_q(idata.posterior, mu_name)
         for gi, state in enumerate(inputs.geos):
             for pi, period in enumerate(inputs.period_labels):

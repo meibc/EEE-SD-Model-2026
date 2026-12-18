@@ -13,7 +13,15 @@ RISK_RATIO_BOUNDS = (0.5, 3.0)  # risk behaviour relative to baseline, limited t
 
 @dataclass
 class EpiParams:
-    """HIV incidence model (hierarchical calibration) parameters for one geography and draw."""
+    """HIV incidence model parameters for one geography and posterior draw (pipeline/epi_fit.py).
+
+    beta             incidence scaling (supplement beta_g)
+    kdx              diagnosis rate per unit of testing (supplement kappa_g)
+    U0               undiagnosed infections in the first year (rho_g x estimated prevalence)
+    alpha            risk-behaviour elasticity, shared by all states
+    risk0            baseline risk behaviour, the state's first fit year (fixed, not a draw)
+    post_multiplier  diagnosis multiplier from POST_YEAR (supplement m_g)
+    """
 
     beta: float
     kdx: float

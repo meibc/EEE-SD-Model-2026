@@ -21,9 +21,10 @@ def epi_inputs_from_dynamic(
 ) -> EpiInputs:
     """HIV incidence model inputs from a projected dynamic-model trajectory and the CDC stocks.
 
-    Testing is the projected HIV testing frequency (hivtest12: tests in the past two years, capped at four, / 4), as in the calibration. CDC stocks
-    (PrEP-eligible and not virally suppressed) are interpolated within the CDC
-    years and held at the last observed year beyond them.
+    Testing is the projected HIV testing frequency (hivtest12: tests in the past two years,
+    capped at four, / 4), as in the calibration. CDC stocks (PrEP-eligible and not virally
+    suppressed) are interpolated within the CDC years and held at the last observed year
+    beyond them.
     """
     hivtest = dynamic_traj[hivtest_idx, :]
     prep_on = dynamic_traj[prep_idx, :]
@@ -34,15 +35,11 @@ def epi_inputs_from_dynamic(
     risk_behavior = align_to_years(dynamic_years, risk_behavior, model_years)
     hiv_testing = np.clip(hivtest, 1e-6, 1 - 1e-6)
 
-    n_elig = np.asarray(unit.get_cdc(n_elig_var), dtype=float)
-    if len(n_elig) != len(model_years):
-        n_elig = np.interp(model_years, unit.cdc_years, n_elig)
+    n_elig = np.interp(model_years, unit.cdc_years, np.asarray(unit.get_cdc(n_elig_var), dtype=float))
 
     prevalence = np.asarray(unit.get_cdc(prevalence_var), dtype=float)
     viral_suppression = np.asarray(unit.get_cdc(viral_suppression_var), dtype=float)
-    no_vs = np.maximum(0.0, prevalence - viral_suppression)
-    if len(no_vs) != len(model_years):
-        no_vs = np.interp(model_years, unit.cdc_years, no_vs)
+    no_vs = np.interp(model_years, unit.cdc_years, np.maximum(0.0, prevalence - viral_suppression))
 
-    return EpiInputs(years=model_years, hiv_testing=hiv_testing, prep_on=prep_on, N_elig=n_elig, risk_behavior=risk_behavior,
-                     no_vs=no_vs)
+    return EpiInputs(years=model_years, hiv_testing=hiv_testing, prep_on=prep_on, N_elig=n_elig,
+                     risk_behavior=risk_behavior, no_vs=no_vs)
