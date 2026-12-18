@@ -19,7 +19,8 @@ SCENARIO_CODEBOOK = {
     "halve_ahs": {"intervention_codes": ["halve_ahs_from_2024"],
                   "label": "Halve anticipated healthcare stigma from its 2024 level"},
     "resilient_services": {"intervention_codes": [], "ratio_gap_closed": 0.5,
-                           "label": "Stigma-resilient services: half the PrEP gap for men with AHS closed (1 - r halved), AHS unchanged"},
+                           "label": ("Stigma-resilient services: half the PrEP gap for men with AHS closed "
+                                     "(1 - r halved), AHS unchanged")},
     "ahs_no_worsening": {"intervention_codes": ["hold_ahs_at_2024"],
                          "label": "Anticipated healthcare stigma held at or below its 2024 level"},
 }

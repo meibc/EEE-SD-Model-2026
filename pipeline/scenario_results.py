@@ -126,5 +126,3 @@ def draw_rows(endpoints: dict, labels: dict) -> tuple[list[dict], list[dict]]:
                         "pct_change": float(percent_changes[variable][draw]),
                     })
     return dynamic_rows, epidemic_rows
-
-

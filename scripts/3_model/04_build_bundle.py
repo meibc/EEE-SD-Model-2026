@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Build the research bundle for a fit (default: the primary model, feedback 0; artifacts/research_bundle.py), read by scripts/3_model/05 and the results scripts."""
+"""Build the research bundle for a fit (default: the primary model, feedback 0; artifacts/research_bundle.py),
+read by scripts/3_model/05 and the results scripts."""
 from __future__ import annotations
 
 import argparse

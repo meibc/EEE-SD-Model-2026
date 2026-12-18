@@ -42,11 +42,10 @@ class MeasureIntervention:
         self.anchor_p = None
 
     def apply(self, X_next, t, transformer, baseline_p=None):
+        """X_next (centred logits) with this measure moved toward its target by step t's ramp fraction."""
         X_new = X_next.copy()
         scale = ramp(t, self.start_t, self.end_t)
         ref_logit = transformer.reference_logits
-        if ref_logit is None:
-            ref_logit = np.zeros(X_new.shape[0], dtype=float)
         p_current = transformer.inverse_transform(X_new)[self.var_idx]
 
         if self.effect == "probability_relative_to_last_observed":

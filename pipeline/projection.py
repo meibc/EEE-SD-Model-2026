@@ -148,8 +148,6 @@ class ProjectionRunner:
         ratio_gap_closed: float | None = None,
         zero_projection_edges: tuple[tuple[str, str], ...] = (),
     ):
-        if getattr(dynamic_loader, "mixture_prep_to_ahs", None) is None:
-            raise ValueError("Projection needs a fit of the PrEP mixture model (with mixture_prep_to_ahs)")
         self.dynamic_loader = dynamic_loader
         self.epi_loader = epi_loader
         self.units = units
@@ -172,7 +170,7 @@ class ProjectionRunner:
         for source, target in self.zero_projection_edges:
             J[self.v_names.index(target), self.v_names.index(source)] = 0.0
         if J[ahs, prep] != 0:
-            raise ValueError("Mixture fit with a PrEP -> AHS entry in J: refit (the feedback now acts on population PrEP)")
+            raise ValueError("Fit with a PrEP -> AHS entry in J: refit (the feedback acts on population PrEP)")
         b = 0.0 if (PREP, AHS) in self.zero_projection_edges else self.dynamic_loader.mixture_prep_to_ahs
 
         # This draw's own observed inputs (the bundle's sem_obs_samples), PrEP row as in the fit: P0 / ceiling.
@@ -182,7 +180,8 @@ class ProjectionRunner:
         prep_observed = observed[prep].copy()
         observed[prep] = np.clip(prep_without_ahs(prep_observed, observed[ahs], ratio) / ceiling, 0.0, 0.999)
         # Same transform as the fit (probabilities clipped to [0.01, 0.99]), centred at the unit's anchor.
-        transformer = FeatureTransformer(reference_probs=params.reference_probs, reference_logits=params.reference_logits)
+        transformer = FeatureTransformer(reference_probs=params.reference_probs,
+                                         reference_logits=params.reference_logits)
         x_observed = transformer.transform(observed)
 
         ratios = np.full(len(self.dynamic_years), ratio)
@@ -191,8 +190,8 @@ class ProjectionRunner:
             for t in range(len(ratios)):
                 ratios[t] = ratio + ramp(t, start, end) * self.ratio_gap_closed * (1 - ratio)
 
-        drift = np.zeros(J.shape[0]) if params.drift is None else np.asarray(params.drift, dtype=float)
-        return DrawInputs(J=J, drift=drift, x_observed=x_observed, prep_observed=prep_observed, ceiling=ceiling,
+        return DrawInputs(J=J, drift=np.asarray(params.drift, dtype=float), x_observed=x_observed,
+                          prep_observed=prep_observed, ceiling=ceiling,
                           ratios=ratios, b=b, transformer=transformer, ahs=ahs, prep=prep)
 
     def _trajectory(self, unit_id: str, dynamic_idx: int) -> np.ndarray:

@@ -43,6 +43,7 @@ class ScenarioRunConfig:
 
 
 def run_scenarios(config: ScenarioRunConfig) -> dict[str, Path]:
+    """Run the baseline and each scenario with the same seed; write the paired summaries. Returns the paths."""
     t0 = time.time()
     config.output_dir.mkdir(parents=True, exist_ok=True)
 

@@ -30,9 +30,7 @@ class StandardizedBundle:
 
     def _load(self) -> dict:
         if self._cache is None:
-            # Standardized artifacts are internally generated/trusted.
-            # `allow_pickle=True` is needed for object/string arrays in legacy NPZs.
-            with np.load(self.path, allow_pickle=True) as raw:
+            with np.load(self.path) as raw:
                 self._cache = {k: raw[k] for k in raw.files}
             self.validate()
         return self._cache
@@ -41,12 +39,12 @@ class StandardizedBundle:
         """Check every array against the bundle's geographies, measures, periods and draws."""
         d = self._load()
         G, M = len(self.geo_ids), len(self.sem_v_names)
-        T, P = len(self.sem_obs_years), len(self.sem_pred_years)
+        T = len(self.sem_obs_years)
         S = d["sem_J_samples"].shape[0] if "sem_J_samples" in d else None
         C = d["cdc_beta"].shape[0] if "cdc_beta" in d else None
         K = len(self.cdc_raw_names)
         expected = {
-            "sem_obs": (G, M, T), "sem_pred": (G, M, P), "sem_fit_J_last": (G, M, M), "sem_fit_drift": (G, M),
+            "sem_obs": (G, M, T), "sem_fit_J_last": (G, M, M), "sem_fit_drift": (G, M),
             "sem_J_samples": (S, G, M, M), "sem_drift_samples": (S, G, M), "sem_anchor_logits": (S, G, M),
             "sem_ahs_prep_apr": (S, G), "sem_obs_samples": (S, G, M, T),
             "cdc_raw": (G, K, len(self.model_years)), "cdc_raw_native": (G, K, len(self.cdc_native_years)),
@@ -83,17 +81,15 @@ class StandardizedBundle:
 
     @property
     def cdc_native_years(self) -> np.ndarray:
-        data = self._load()
-        if "cdc_native_years" in data:
-            return np.asarray(data["cdc_native_years"], dtype=int)
-        return self.model_years
+        """CDC data years (the HIV incidence model fit window)."""
+        return np.asarray(self._load()["cdc_native_years"], dtype=int)
 
     def build_units(self) -> dict[str, Unit]:
+        """One Unit per state: observed point estimates and the CDC stocks over the CDC data years."""
         if self._units_cache is not None:
             return self._units_cache
 
         data = self._load()
-        cdc_key = "cdc_raw_native" if "cdc_raw_native" in data else "cdc_raw"
         units: dict[str, Unit] = {}
         for i, geo in enumerate(self.geo_ids):
             units[geo] = Unit(
@@ -102,7 +98,7 @@ class StandardizedBundle:
                 amis_years=np.asarray(self.sem_obs_years, dtype=float),
                 amis_values=np.asarray(data["sem_obs"][i], dtype=float),
                 cdc_years=np.asarray(self.cdc_native_years, dtype=float),
-                cdc_values=np.asarray(data[cdc_key][i], dtype=float),
+                cdc_values=np.asarray(data["cdc_raw_native"][i], dtype=float),
                 cdc_names=list(self.cdc_raw_names),
             )
         self._units_cache = units
@@ -136,7 +132,8 @@ class StandardizedDynamicLoader(_BaseStandardizedLoader):
 
     def __init__(self, bundle: StandardizedBundle):
         super().__init__(bundle)
-        required = ["sem_J_samples", "sem_fit_J_last", "sem_anchor_logits", "sem_obs_samples"]
+        required = ["sem_J_samples", "sem_drift_samples", "sem_anchor_logits", "sem_obs_samples",
+                    "sem_ahs_prep_apr", "sem_mixture_prep_to_ahs", "sem_mixture_prep_ceiling"]
         missing = [k for k in required if k not in self._data]
         if missing:
             raise ValueError(f"Standardized bundle is missing required dynamic-model keys: {missing}")
@@ -159,10 +156,7 @@ class StandardizedDynamicLoader(_BaseStandardizedLoader):
 
     @property
     def drift_samples(self) -> np.ndarray:
-        if "sem_drift_samples" in self._data:
-            return np.asarray(self._data["sem_drift_samples"], dtype=float)
-        J = self.J_samples
-        return np.zeros((J.shape[0], J.shape[1], J.shape[2]), dtype=float)
+        return np.asarray(self._data["sem_drift_samples"], dtype=float)
 
     @property
     def anchor_logits(self) -> np.ndarray:
@@ -170,26 +164,20 @@ class StandardizedDynamicLoader(_BaseStandardizedLoader):
         return np.asarray(self._data["sem_anchor_logits"], dtype=float)
 
     @property
-    def mixture_prep_to_ahs(self) -> float | None:
-        """Fixed PrEP -> AHS coefficient of a mixture fit (config/specifications.py); None otherwise."""
-        if "sem_mixture_prep_to_ahs" not in self._data:
-            return None
+    def mixture_prep_to_ahs(self) -> float:
+        """The fit's fixed PrEP -> AHS feedback b (config/specifications.py)."""
         return float(self._data["sem_mixture_prep_to_ahs"])
 
     def mixture_prep_ceiling(self, unit_id: str) -> float:
-        """The unit's PrEP ceiling in a mixture fit (P0 = ceiling x logistic(state)); 1 if none."""
-        if "sem_mixture_prep_ceiling" not in self._data:
-            return 1.0
-        ceiling = np.asarray(self._data["sem_mixture_prep_ceiling"], dtype=float)
-        return float(ceiling[self._idx(unit_id)] if ceiling.ndim else ceiling)
+        """The unit's PrEP ceiling (P0 = ceiling x logistic(state))."""
+        return float(self._data["sem_mixture_prep_ceiling"][self._idx(unit_id)])
 
     def ahs_prep_apr(self, sample_idx: int, unit_id: str) -> float:
         """The draw's AHS-PrEP prevalence ratio (scripts/2_evidence/01)."""
-        if "sem_ahs_prep_apr" not in self._data:
-            raise ValueError("Bundle has no AHS-PrEP prevalence ratios")
         return float(self._data["sem_ahs_prep_apr"][self._sample_idx(sample_idx), self._idx(unit_id)])
 
     def load_sample(self, sample_idx: int, unit_id: str) -> DynamicParams:
+        """One draw's J, drift, anchors and observed inputs for one state."""
         i = self._idx(unit_id)
         s = self._sample_idx(sample_idx)
         return DynamicParams(
@@ -212,16 +200,10 @@ class StandardizedEpiLoader(_BaseStandardizedLoader):
         return int(np.asarray(self._data["cdc_beta"]).shape[0])
 
     def load_sample(self, sample_idx: int, unit_id: str) -> EpiParams:
+        """One posterior draw for one state; risk0 is fixed by state, not a draw."""
         i = self._idx(unit_id)
         s = self._sample_idx(sample_idx)
-        post = self._data.get("cdc_post_multiplier")
-        post_multiplier = 1.0 if post is None else float(np.asarray(post[s, i], dtype=float))
-        return EpiParams(
-            beta=float(np.asarray(self._data["cdc_beta"][s, i], dtype=float)),
-            alpha=float(np.asarray(self._data["cdc_alpha"][s, i], dtype=float)),
-            kdx=float(np.asarray(self._data["cdc_kdx"][s, i], dtype=float)),
-            U0=float(np.asarray(self._data["cdc_U0"][s, i], dtype=float)),
-            # risk0 is a geography-level fixed array, not a posterior draw.
-            risk0=float(np.asarray(self._data.get("cdc_risk0", np.ones(len(self.geo_names)))[i], dtype=float)),
-            post_multiplier=post_multiplier,
-        )
+        d = self._data
+        return EpiParams(beta=float(d["cdc_beta"][s, i]), alpha=float(d["cdc_alpha"][s, i]),
+                         kdx=float(d["cdc_kdx"][s, i]), U0=float(d["cdc_U0"][s, i]),
+                         risk0=float(d["cdc_risk0"][i]), post_multiplier=float(d["cdc_post_multiplier"][s, i]))

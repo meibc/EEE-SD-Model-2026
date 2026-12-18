@@ -17,8 +17,11 @@ from pipeline.scenarios import ScenarioRunConfig, run_scenarios
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run the baseline and scenarios from the research bundle (prevention-system and HIV incidence models)")
-    parser.add_argument("--standardized-input-path", type=Path, default=REPO_ROOT / "results/03_fits/primary/bundles/primary_fb_0.npz")
+    parser = argparse.ArgumentParser(
+        description="Run the baseline and scenarios from the research bundle "
+                    "(prevention-system and HIV incidence models)")
+    parser.add_argument("--standardized-input-path", type=Path,
+                        default=REPO_ROOT / "results/03_fits/primary/bundles/primary_fb_0.npz")
     parser.add_argument("--output-dir", type=Path, default=REPO_ROOT / "results/04_scenarios/primary/primary_fb_0")
     parser.add_argument("--n-samples", type=int, default=N_SAMPLES)
     parser.add_argument("--seed", type=int, default=SEED)
@@ -29,13 +32,16 @@ def main() -> None:
         default=INTERVENTION_DURATION_STEPS,
         help="Two-year steps over which interventions ramp to full strength (default 1: full strength in 2028).",
     )
-    parser.add_argument("--scenario", dest="scenarios", action="append", choices=sorted(SCENARIO_CODEBOOK), help="Scenario code to run; repeatable. Default: the paper scenarios (config/interventions.py).")
+    parser.add_argument("--scenario", dest="scenarios", action="append", choices=sorted(SCENARIO_CODEBOOK),
+                        help="Scenario code to run; repeatable. "
+                             "Default: the paper scenarios (config/interventions.py).")
     parser.add_argument(
         "--report-year", dest="report_years", type=int, action="append",
         help="Endpoint year to summarize; repeatable. Default: config/projection.py REPORT_YEARS.",
     )
     parser.add_argument("--zero-projection-edge", action="append", default=[], metavar="SOURCE:TARGET",
-                        help="Set a pathway to zero in projections (baseline and scenarios), e.g. prep_used:stigma_ahs; repeatable.")
+                        help="Set a pathway to zero in projections (baseline and scenarios), "
+                             "e.g. prep_used:stigma_ahs; repeatable.")
     parser.add_argument("--show-progress", action="store_true")
     parser.add_argument("--save-outputs-pickle", action="store_true")
     parser.add_argument("--save-draw-level-endpoints", action="store_true")
