@@ -12,10 +12,8 @@
 # Inputs: results/01_weights/state_model_inputs.xlsx (sheet "trends"; scripts/1_data/03),
 #         results/02_inputs/state_screen/primary_states.csv (scripts/1_data/05)
 # Output: results/02_inputs/reported_constants.csv
-# With --write-config, also writes the references, the drift target (3 decimals) and the persistence target
-# (phi rounded to the nearest 0.05) to config/dynamic_variables.csv.
-# The PrEP values are not used by the fit, which holds PrEP persistence at 1 and takes the growth-rate center
-# from scripts/2_evidence/03.
+# With --write-config, also writes the reference probabilities to config/dynamic_variables.csv. The PrEP drift
+# and persistence values are reported only; the fit does not use them.
 #
 # Run from the repository root after scripts/1_data/01-05 and before fitting:
 #   Rscript scripts/1_data/06_reported_constants.R [--write-config]
@@ -108,14 +106,10 @@ dir.create(dirname(output_path), recursive = TRUE, showWarnings = FALSE)
 write_csv(constants, output_path, na = "")
 print(constants %>% select(constant, value, se), n = Inf)
 
-# to account for the new PrEP drift target and persistence target, update the config files if requested
+# Write the reference probabilities to the config if requested.
 if (write_config) {
-  persistence_target <- round(pooled["x_t", "Estimate"] * 20) / 20
   variable_config %>%
-    mutate(reference_prob = unname(references[variable]),
-           drift_prior_mean = if_else(variable == "prep_used", round(drift_target, 3), drift_prior_mean),
-           persistence_prior_mean = if_else(variable == "prep_used", persistence_target, persistence_prior_mean)) %>%
+    mutate(reference_prob = unname(references[variable])) %>%
     write_csv(variable_config_path, na = "")
-  message(sprintf("Wrote references, PrEP drift target %.3f and persistence target %.2f to config/",
-                  round(drift_target, 3), persistence_target))
+  message("Wrote reference probabilities to ", variable_config_path)
 }

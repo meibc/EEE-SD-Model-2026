@@ -76,7 +76,7 @@ clamp <- function(p) pmin(pmax(p, eps), 1 - eps)
 
 # ---- Inputs --------------------------------------------------------------------
 
-# The RDS contains the state-weighted survey design produced by script 01.
+# The RDS contains the state-weighted survey design produced by scripts/1_data/03.
 # Extract its respondent table so each bootstrap replicate carries forward the
 # already-estimated state-period raking weights.
 state_design <- readRDS(input_rds)

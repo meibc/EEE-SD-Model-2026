@@ -56,8 +56,6 @@
 #         pooled across all states and periods, using the final state-period
 #         weights rescaled by the state-level respondent count.
 #
-# Adapted from: EEE/AMIS - Factor Analysis v4.Rmd
-#
 # Run from the repository root:
 #   Rscript scripts/1_data/03_state_weights.R
 

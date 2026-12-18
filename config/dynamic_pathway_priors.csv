@@ -1,6 +1,6 @@
 source,target,sign,prior_mean,prior_tau,evidence_tier,evidence_note
 stigma_gss,stigma_family,1,0.15,0.3,strong,Causal loop diagram; strong supporting evidence
-out_gid,stigma_ahs,1,0.04,0.7,weak,Causal loop diagram; bidirectional with AHS -> disclosure; limited supporting evidence
+out_gid,stigma_ahs,1,0.04,0.7,weak,"Causal loop diagram: disclosing gives providers something to react to, raising later AHS; bidirectional with AHS -> disclosure. Cross-sectional associations are negative (they reflect AHS -> disclosure, and the 2017-2021 item, worry a provider may learn, is moot once disclosed) and cannot test this direction (scripts/2_evidence/06)"
 seehcp,stigma_ahs,both,0.0,0.7,weak,Either sign: healthcare contact can expose men to stigma or reassure them; no sign constraint
 stigma_family,stigma_ahs,1,0.15,0.3,strong,Causal loop diagram; strong supporting evidence
 stigma_gss,stigma_ahs,1,0.15,0.3,strong,Causal loop diagram; strong supporting evidence

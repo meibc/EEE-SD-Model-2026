@@ -17,6 +17,11 @@
 # (median age 42-51 vs 26-35 earlier), so that age group carries large weights in
 # 2021-2024.
 #
+# Outputs (results/01_weights/):
+#   national_raked.rds                    respondent-level survey design with national_weight
+#   national_raking_diagnostics.csv       margin fit by domain and period; n, Kish n_eff, weight CV
+#   national_prep_calibration_table.csv   unweighted, target and weighted PrEP by age group and period
+#
 # Run from the repository root: Rscript scripts/1_data/07_national_weights.R
 
 suppressPackageStartupMessages({

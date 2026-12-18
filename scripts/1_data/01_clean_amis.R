@@ -34,8 +34,8 @@
 #   anticipated healthcare stigma, general social stigma, family stigma,
 #   disclosure to a healthcare provider, having seen a healthcare provider
 #   in the past year, past-year PrEP use, HIV testing frequency (tests in the
-#   past two years, capped at four, scaled to 0-1; never-testers 0), and
-#   HIV-related risk behavior.
+#   past two years, capped at four, scaled to 0-1; 0 for never-testers
+#   and for a last test more than 24 months earlier), and HIV-related risk behavior.
 #
 # General coding principles:
 #   - legitimate questionnaire skips are coded as the implied substantive
@@ -125,7 +125,7 @@ recent_attributed <- function(event, attributed) {
 raw <- imap_dfr(cycles, ~ read_cycle(.y, .x))
 
 # Race/ethnicity: AMIS 2017-2019 codes 1 AI/AN, 2 Asian/NHPI, 3 Black, 4 Hispanic,
-# 5 White, 6 Other/multiple; AMIS 2021-2023 codes 1 Black, 2 Hispanic, 3 AI/AN,
+# 5 White, 6 Other/multiple; AMIS 2021-2024 codes 1 Black, 2 Hispanic, 3 AI/AN,
 # 4 Asian/NHPI, 5 MENA, 6 Other, 7 White, 8 Unknown. "other" matches the state
 # raking target (all other races).
 recoded <- raw %>%
@@ -177,6 +177,8 @@ recoded <- raw %>%
       m_mm1hsk == 0 | m_m1hst %in% c(2, 3) ~ 1,
       m_m1hst == 1 ~ 0
     ),
+    # A blank m_m1uas (item not shown by the survey logic) is treated as a legitimate
+    # skip and coded 0; refused (7) and don't know (9) stay missing.
     risk_behavior = case_when(
       is.na(m_m1uas) | m_m1uas %in% c(0, 8) ~ 0,
       m_m1uas == 1 & !is.na(m_muauhs) ~ risk_multi,
