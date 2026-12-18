@@ -24,8 +24,7 @@ def prep_logit(prep: np.ndarray) -> np.ndarray:
 def prep_pathway_shift(prep: np.ndarray, observed_prep: np.ndarray, x_prep: np.ndarray) -> np.ndarray:
     """What the pathways from PrEP in J add to their input so that they act on population PrEP P rather than on the
     model's PrEP coordinate x_prep (centred logit of P0 / ceiling): the centred logit of P (centred, as for the
-    feedback, at the unit's mean logit of observed population PrEP) minus x_prep. Specifications with
-    prep_pathways "population" (config/specifications.py)."""
+    feedback, at the unit's mean logit of observed population PrEP) minus x_prep."""
     return prep_logit(prep) - prep_logit(observed_prep).mean() - np.asarray(x_prep, dtype=float)
 
 

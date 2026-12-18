@@ -27,8 +27,7 @@ GEO_AXIS0 = {"geo_ids", "sem_obs", "sem_pred", "sem_fit_J_last", "sem_fit_drift"
 GEO_AXIS1 = {"sem_J_samples", "sem_drift_samples", "sem_anchor_logits", "sem_ahs_prep_apr", "cdc_beta", "cdc_alpha",
              "cdc_kdx", "cdc_U0", "cdc_post_multiplier", "sem_obs_samples"}
 GLOBAL_KEYS = {"schema_version", "model_years", "cdc_native_years", "sem_obs_years",
-               "sem_pred_years", "sem_v_names", "cdc_raw_names", "sem_mixture_prep_to_ahs",
-               "sem_prep_pathways_population"}
+               "sem_pred_years", "sem_v_names", "cdc_raw_names", "sem_mixture_prep_to_ahs"}
 
 
 def build_research_bundle(base_path: Path, fit_path: Path, output_path: Path, input_draws_path: Path,
@@ -75,8 +74,6 @@ def build_research_bundle(base_path: Path, fit_path: Path, output_path: Path, in
         arrays["sem_mixture_prep_to_ahs"] = np.asarray(fit["mixture_prep_to_ahs"], dtype=float)
         ceiling = np.asarray(fit.get("mixture_prep_ceiling", 1.0), dtype=float)            # by unit (or one value)
         arrays["sem_mixture_prep_ceiling"] = ceiling[fx] if ceiling.ndim else np.full(len(states), float(ceiling))
-        # Pathways from PrEP in J act on population PrEP (config/specifications.py prep_pathways); absent = False
-        arrays["sem_prep_pathways_population"] = np.asarray(bool(fit.get("prep_pathways_population", False)))
     # Medians over draws ("J_last" is the dashboard's key name).
     arrays["sem_fit_J_last"] = np.nanmedian(arrays["sem_J_samples"], axis=0)
     arrays["sem_fit_drift"] = np.nanmedian(arrays["sem_drift_samples"], axis=0)

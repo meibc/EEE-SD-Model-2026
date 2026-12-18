@@ -40,7 +40,7 @@ class FeatureTransformer:
         if self.reference_logits is None:
             return np.zeros(Ybar.shape[0], dtype=float)
         if Ybar.shape[0] != self.reference_logits.size:
-            raise ValueError(f"reference_probs length mismatch: {self.reference_logits.size} vs {Ybar.shape[0]}")
+            raise ValueError(f"Reference length mismatch: {self.reference_logits.size} vs {Ybar.shape[0]}")
         return self.reference_logits
 
     def transform(self, Ybar):
@@ -50,6 +50,7 @@ class FeatureTransformer:
         return logit(Ybar, self.eps) - ref[:, None]
 
     def inverse_transform(self, X):
+        """Proportions from centred logits (measure first; any further dimensions, e.g. period)."""
         arr = np.asarray(X, dtype=float)
         ref = self.reference_logits
         if ref is None:

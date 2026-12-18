@@ -1,5 +1,17 @@
-"""Penalized estimation objective for one unit's transition matrix J and drift c, with its analytic gradient
-(fit residuals, shrinkage toward the parent unit, pathway, persistence and drift regularization, stability penalty)."""
+"""Penalized estimation objective for one unit's transition matrix J and drift c, with its analytic gradient.
+
+The objective (Supplementary Methods, "Estimation objective") is
+
+    L = wX * LX + wJ * LJ + L_prior_J + L_prior_c + L_stab
+
+    LX         squared one-step residuals of the observed trajectory (centred logits)
+    LJ         squared distance of J from the parent unit's fitted J (geographic shrinkage; 0 for the nation)
+    L_prior_J  pathway and persistence regularization (the supplement's L_path + L_diag), sum ((J - centre) / tau)^2
+    L_prior_c  drift regularization, sum over enabled drift terms of ((c - centre) / tau)^2
+    L_stab     w_stab * max(0, spectral radius - (1 - eps))^2, ignoring an integrator row (the PrEP row)
+
+The optimizer's parameter vector is [free entries of J - I (where M == 1), enabled drift terms].
+"""
 from __future__ import annotations
 
 import numpy as np
@@ -9,7 +21,6 @@ def joint_loss(
     theta_free: np.ndarray,
     Xbar: np.ndarray,
     wX: float,
-    u: np.ndarray,
     M: np.ndarray,
     J_ref: np.ndarray | None,
     wJ: float,
@@ -26,24 +37,21 @@ def joint_loss(
     offset: np.ndarray | None = None,
     prep_shift: tuple[int, np.ndarray] | None = None,
 ) -> tuple[float, np.ndarray] | tuple[float, np.ndarray, dict[str, float]]:
-    """Combined loss and its gradient:
+    """The objective (module docstring) and its gradient with respect to ``theta_free``.
 
-        L = wX * LX + wJ * LJ + L_prior_J + L_prior_c + L_stab
-
-    LX: trajectory-with-drift misfit; LJ: shrinkage toward J_ref; L_prior_J / L_prior_c: structural
-    (pathway and persistence) and drift priors; L_stab: spectral-radius penalty. ``offset`` (measure x
-    period, optional) is a known input added to each step, x(t+1) = J x(t) + c + offset(t): the held
-    PrEP -> AHS feedback acting on population PrEP (pipeline/dynamic_fit.py). ``prep_shift`` (optional; PrEP's row
-    and the per-period prep_pathway_shift) makes the pathways from PrEP act on population PrEP rather than on the
-    PrEP coordinate (models/dynamic/mixture.step_input). The parameter vector is [free J-I
-    entries, enabled drift entries]. Weights and the stability threshold (1 - eps)
-    come from config/optimization.py; J_ref is None (and wJ 0) for the nation.
+    ``Xbar`` is the unit's centred-logit trajectory (measure x period); measures without an estimated drift term
+    have zero drift. ``offset`` (measure x period, optional) is a known input added to
+    each step, x(t+1) = J x(t) + c + offset(t): the held PrEP -> AHS feedback acting on population PrEP
+    (pipeline/dynamic_fit.py). ``prep_shift`` (optional; PrEP's row and the per-period prep_pathway_shift) makes
+    the pathways from PrEP act on population PrEP rather than on the PrEP coordinate
+    (models/dynamic/mixture.step_input). Weights and the stability threshold (1 - eps) come from
+    config/optimization.py; J_ref is None (and wJ 0) for the nation.
     """
     n_j = int(np.sum(M))
     j_free = np.asarray(theta_free[:n_j], dtype=float)
     c_free = np.asarray(theta_free[n_j:], dtype=float)
     J = _rebuild_J(j_free, M)
-    c = _rebuild_drift(c_free, np.asarray(u, dtype=float), drift_enabled)
+    c = _rebuild_drift(c_free, M.shape[0], drift_enabled)
 
     LX, gradX, gradc = _mean_drift_loss(J, Xbar, c, offset, prep_shift)
     LJ, gradJ = _shrinkage_loss(J, J_ref)
@@ -66,20 +74,25 @@ def joint_loss(
     return L, grad_free, components
 
 
-def rebuild_from_theta(theta_free: np.ndarray, M: np.ndarray, u: np.ndarray, drift_enabled: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
+def rebuild_from_theta(theta_free: np.ndarray, M: np.ndarray,
+                       drift_enabled: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """J and the drift vector c from the optimizer's parameter vector."""
     n_j = int(np.sum(M))
-    return _rebuild_J(theta_free[:n_j], M), _rebuild_drift(np.asarray(theta_free[n_j:], dtype=float), u, drift_enabled)
+    return _rebuild_J(theta_free[:n_j], M), _rebuild_drift(np.asarray(theta_free[n_j:], dtype=float), M.shape[0],
+                                                           drift_enabled)
 
 
 def _rebuild_J(JmI_vec_free: np.ndarray, M: np.ndarray) -> np.ndarray:
+    """J = I + (J - I), with the free entries placed where M == 1 and zeros elsewhere."""
     m = M.shape[0]
     JmI = np.zeros((m, m), dtype=float)
     JmI[M == 1] = JmI_vec_free
     return np.eye(m) + JmI
 
 
-def _rebuild_drift(c_free: np.ndarray, u: np.ndarray, drift_enabled: np.ndarray | None) -> np.ndarray:
-    c = np.asarray(u, dtype=float).copy()
+def _rebuild_drift(c_free: np.ndarray, m: int, drift_enabled: np.ndarray | None) -> np.ndarray:
+    """c (length m): the estimated drift terms where enabled, zero elsewhere."""
+    c = np.zeros(m, dtype=float)
     if drift_enabled is None or c_free.size == 0:
         return c
     enabled = np.asarray(drift_enabled, dtype=bool)
@@ -90,6 +103,9 @@ def _rebuild_drift(c_free: np.ndarray, u: np.ndarray, drift_enabled: np.ndarray 
 
 
 def _mean_drift_loss(J, Xbar, c, offset=None, prep_shift=None) -> tuple[float, np.ndarray, np.ndarray]:
+    """LX, the sum over steps of the squared residual Xbar(t) - [J Xbar(t-1) + c + offset(t-1)], and its gradients
+    with respect to J and c. With ``prep_shift``, the off-diagonal entries of J's PrEP column also multiply the
+    shift (models/dynamic/mixture.step_input)."""
     m, T = Xbar.shape
     if offset is None:
         offset = np.zeros_like(Xbar)
@@ -114,6 +130,7 @@ def _mean_drift_loss(J, Xbar, c, offset=None, prep_shift=None) -> tuple[float, n
 
 
 def _shrinkage_loss(J: np.ndarray, J_ref: np.ndarray | None) -> tuple[float, np.ndarray]:
+    """LJ = ||J - J_ref||_F^2 (every entry, including persistence) and its gradient; 0 without a parent."""
     if J_ref is None:
         return 0.0, np.zeros_like(J)
     EJ = J - J_ref
@@ -126,6 +143,8 @@ def _structural_prior_loss(
     prior_tau: np.ndarray | None,
     M: np.ndarray,
 ) -> tuple[float, np.ndarray]:
+    """Pathway and persistence regularization: sum ((J - mean) / tau)^2 over estimated entries with a centre and
+    tau (entries held at a value carry no centre; pipeline/dynamic_fit.specification)."""
     grad = np.zeros_like(J)
     if prior_mean is None or prior_tau is None:
         return 0.0, grad
@@ -147,6 +166,7 @@ def _drift_prior_loss(
     prior_mean: np.ndarray | None,
     prior_tau: np.ndarray | None,
 ) -> tuple[float, np.ndarray]:
+    """Drift regularization: sum ((c - mean) / tau)^2 over the enabled drift terms."""
     if drift_enabled is None or c_free.size == 0 or prior_mean is None or prior_tau is None:
         return 0.0, np.zeros_like(c_free, dtype=float)
     enabled = np.asarray(drift_enabled, dtype=bool)
@@ -170,10 +190,10 @@ def _stability_penalty(
 ) -> tuple[float, np.ndarray]:
     """Penalize discrete-time instability using the spectral radius.
 
-    The stability criterion for the transition matrix is max(abs(lambda)) < 1.
-    The gradient uses the analytic left/right eigenvector derivative for the
-    dominant eigenvalue, with finite-difference fallback when the dominant mode
-    is nearly tied or poorly conditioned.
+    The stability criterion for the transition matrix is max(abs(lambda)) < 1; the penalty is
+    w_stab * (rho - (1 - eps))^2 when the spectral radius rho exceeds 1 - eps. The gradient uses the
+    left and right eigenvectors of the dominant eigenvalue, with a finite-difference fallback when the
+    dominant mode is nearly tied (including a complex-conjugate pair) or poorly conditioned.
 
     A row that is a pure integrator (persistence 1 and no inputs: logistic diffusion, pipeline/dynamic_fit.py)
     has eigenvalue 1 by construction, and J's other eigenvalues are those of J without that row and column;
@@ -209,7 +229,12 @@ def _spectral_radius_gradient_analytic(
     dom_idx: int,
     fd_eps: float = 1e-7,
 ) -> np.ndarray:
-    """Gradient of max(abs(lambda)) with fallback for degenerate spectra."""
+    """Gradient of the spectral radius max(abs(lambda)) with respect to J.
+
+    For a simple eigenvalue lam with right eigenvector v (J v = lam v) and left eigenvector w (w^T J = lam w^T),
+    d lam / d J[i, j] = w[i] v[j] / (w^T v). A complex dominant eigenvalue of a real J comes with its conjugate,
+    which has the same modulus, so that case (a near tie) uses the finite-difference fallback.
+    """
     lam = eigvals[dom_idx]
     rho = float(abs(lam))
     if rho <= 0:
@@ -223,17 +248,16 @@ def _spectral_radius_gradient_analytic(
         if gap < 1e-6:
             return _spectral_radius_gradient_fd(J, fd_eps)
 
-    left_vals, left_vecs = np.linalg.eig(J.T)
+    left_vals, left_vecs = np.linalg.eig(J.T)       # eigenvectors of J^T: w^T J = lam w^T
     left_idx = int(np.argmin(np.abs(left_vals - lam)))
     v = right_vecs[:, dom_idx]
     w = left_vecs[:, left_idx]
-    denom = np.vdot(w, v)  # conjugate(w) dot v
+    denom = np.dot(w, v)                             # w^T v
     if abs(denom) < 1e-10 or not np.isfinite(denom):
         return _spectral_radius_gradient_fd(J, fd_eps)
 
-    # For real perturbations dJ, d lambda = conjugate(w)^T dJ v / conjugate(w)^T v.
-    # d |lambda| = Re(conjugate(lambda) / |lambda| * d lambda).
-    grad_lam = np.outer(np.conjugate(w), v) / denom
+    # d lam = w^T dJ v / (w^T v); d |lam| = Re(conj(lam) / |lam| * d lam).
+    grad_lam = np.outer(w, v) / denom
     grad_rho = np.real((np.conjugate(lam) / rho) * grad_lam)
     if not np.all(np.isfinite(grad_rho)):
         return _spectral_radius_gradient_fd(J, fd_eps)
@@ -241,7 +265,7 @@ def _spectral_radius_gradient_analytic(
 
 
 def _spectral_radius_gradient_fd(J: np.ndarray, fd_eps: float = 1e-7) -> np.ndarray:
-    """Finite-difference fallback for spectral-radius gradient."""
+    """Forward-difference gradient of the spectral radius (fallback for the analytic gradient)."""
     rho = float(np.max(np.abs(np.linalg.eigvals(J))))
     grad = np.zeros_like(J, dtype=float)
     h = float(fd_eps) if fd_eps > 0 else 1e-7

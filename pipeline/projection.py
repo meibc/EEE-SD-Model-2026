@@ -3,8 +3,8 @@
 The model (``project``): the fit is the mixture model (pipeline/dynamic_fit.py), whose PrEP row is P0 / ceiling
 (P0: PrEP among men without AHS). At each two-year step after 2024
 
-    X[t]       = J X[t-1] + u                                         (centred logits)
-                 (prep_pathways "population": the pathways from PrEP act on logit P[t-1], not on the P0 coordinate)
+    X[t]       = J X[t-1] + c                                         (centred logits; c the drift)
+                 (the pathways from PrEP act on logit P[t-1], not on the P0 coordinate)
     X[AHS, t] += b x (logit P[t-1] - mean logit of observed P)         (PrEP -> AHS feedback, as in the fit)
     interventions then hold the intervened measures on their targets  (the feedback cannot undo them)
 
@@ -48,7 +48,7 @@ N_ELIGIBLE = "PrEP Eligible"
 class DrawInputs:
     """One draw's model inputs for one unit."""
     J: np.ndarray                 # transition matrix (measure x measure)
-    u: np.ndarray                 # drift
+    drift: np.ndarray             # drift c, by measure
     x_observed: np.ndarray        # observed periods, centred logits (PrEP row: P0 / ceiling)
     prep_observed: np.ndarray     # observed population PrEP, by period
     ceiling: float                # PrEP ceiling
@@ -57,7 +57,6 @@ class DrawInputs:
     transformer: FeatureTransformer   # probabilities <-> centred logits (the unit's anchor)
     ahs: int                      # row of AHS
     prep: int                     # row of PrEP
-    prep_pathways_population: bool = False   # pathways from PrEP in J act on population PrEP (dynamic_fit.py)
 
 
 def population_prep(d: DrawInputs, y: np.ndarray, t: int) -> float:
@@ -75,8 +74,8 @@ def project(d: DrawInputs, interventions=(), baseline: np.ndarray | None = None)
     X[:, :k] = d.x_observed       # observed periods held; the projection starts from the last one
     for t in range(k, n):
         prep_prev = population_prep(d, d.transformer.inverse_transform(X[:, t - 1]), t - 1)
-        shift = prep_pathway_shift(prep_prev, d.prep_observed, X[d.prep, t - 1]) if d.prep_pathways_population else None
-        X[:, t] = step_input(d.J, X[:, t - 1], d.prep, shift) + d.u
+        shift = prep_pathway_shift(prep_prev, d.prep_observed, X[d.prep, t - 1])
+        X[:, t] = step_input(d.J, X[:, t - 1], d.prep, shift) + d.drift
         X[d.ahs, t] += feedback_input(prep_prev, d.prep_observed, d.b)
         for iv in interventions:
             X[:, t] = iv.apply(X[:, t], t, transformer=d.transformer, baseline_p=baseline[:, t])
@@ -192,10 +191,9 @@ class ProjectionRunner:
             for t in range(len(ratios)):
                 ratios[t] = ratio + ramp(t, start, end) * self.ratio_gap_closed * (1 - ratio)
 
-        u = np.zeros(J.shape[0]) if params.drift is None else np.asarray(params.drift, dtype=float)
-        return DrawInputs(J=J, u=u, x_observed=x_observed, prep_observed=prep_observed, ceiling=ceiling,
-                          ratios=ratios, b=b, transformer=transformer, ahs=ahs, prep=prep,
-                          prep_pathways_population=self.dynamic_loader.prep_pathways_population)
+        drift = np.zeros(J.shape[0]) if params.drift is None else np.asarray(params.drift, dtype=float)
+        return DrawInputs(J=J, drift=drift, x_observed=x_observed, prep_observed=prep_observed, ceiling=ceiling,
+                          ratios=ratios, b=b, transformer=transformer, ahs=ahs, prep=prep)
 
     def _trajectory(self, unit_id: str, dynamic_idx: int) -> np.ndarray:
         """One draw's projected measures (measure x dynamic-model year, probabilities; PrEP row: population PrEP),

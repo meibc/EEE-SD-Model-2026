@@ -1,3 +1,5 @@
+"""Geographic shrinkage weights (models/dynamic/estimation/hierarchy.shrinkage_reference; Supplementary Methods,
+"Hierarchical estimation across geographic levels"). The no_hierarchy sensitivity analysis sets both weights to 0."""
 from dataclasses import dataclass
 
 

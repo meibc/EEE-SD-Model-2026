@@ -176,11 +176,6 @@ class StandardizedDynamicLoader(_BaseStandardizedLoader):
             return None
         return float(self._data["sem_mixture_prep_to_ahs"])
 
-    @property
-    def prep_pathways_population(self) -> bool:
-        """Whether the pathways from PrEP in J act on population PrEP (config/specifications.py prep_pathways)."""
-        return bool(self._data["sem_prep_pathways_population"]) if "sem_prep_pathways_population" in self._data else False
-
     def mixture_prep_ceiling(self, unit_id: str) -> float:
         """The unit's PrEP ceiling in a mixture fit (P0 = ceiling x logistic(state)); 1 if none."""
         if "sem_mixture_prep_ceiling" not in self._data:

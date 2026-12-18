@@ -1,3 +1,13 @@
+"""The prevention-system (dynamic) model's measures and its regularization tables.
+
+config/dynamic_variables.csv     one row per measure: drift (enabled, centre, tau) and persistence (centre, tau);
+                                 reference_prob is reported in the supplement and used by the website's fixed
+                                 centring (scripts/6_dashboard), not by the fit (each unit is centred at its own mean)
+config/dynamic_pathway_priors.csv one row per pathway, J[target, source]: sign (1, -1 or both), centre and tau.
+                                 Pathways that model_structure (pipeline/dynamic_fit.py) removes from J are kept,
+                                 because the optimizer's default start draws numbers for every signed row
+                                 (models/dynamic/estimation/jacobian._initialize_JmI0)
+"""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -9,7 +19,7 @@ import pandas as pd
 
 @dataclass
 class DynamicConfig:
-    """Dynamic model configuration: measures, pathway and persistence priors, drift priors."""
+    """The model's measures (in model order) and the arrays built from the two tables."""
 
     # Variables
     v_names: list[str] = field(default_factory=lambda: [
@@ -18,7 +28,7 @@ class DynamicConfig:
         "hivtest12",
     ])
 
-    # One row per measure: reference probability, drift and persistence regularization.
+    # One row per measure: drift and persistence regularization (and the reported reference probability).
     variable_config_path: Path = Path(__file__).resolve().parent / "dynamic_variables.csv"
 
     # Edge-level structural priors for the J matrix. One row is one directional
@@ -37,21 +47,12 @@ class DynamicConfig:
                              f"missing {sorted(missing)}, extra {sorted(extra)}")
         return df
 
-    def reference_probs(self) -> np.ndarray:
-        df = self._variable_config()
-        mapping = dict(zip(df["variable"].astype(str), df["reference_prob"].astype(float)))
-        ref = np.array([mapping[v] for v in self.v_names], dtype=float)
-        if not np.all((ref > 0) & (ref < 1)):
-            raise ValueError("All centered-logit reference probabilities must be in (0, 1)")
-        return ref
-
     def structural_prior_arrays(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Return sign mask, prior mean, prior tau arrays from structural-prior CSV.
+        """Sign mask, regularization centres and taus (m x m, J[target, source]; NaN = none).
 
-        Expected columns are source, target, sign, prior_mean, prior_tau. Every row
-        needs a sign: 1 or -1 constrains the pathway's direction, "both" permits it
-        without a sign constraint (sign 0; see allowed_mask). Missing or empty priors
-        are allowed.
+        Off-diagonal entries come from the pathway table (columns source, target, sign, prior_mean, prior_tau).
+        Every row needs a sign: 1 or -1 constrains the pathway's direction, "both" permits it without a sign
+        constraint (sign 0; see allowed_mask). The diagonal (persistence) comes from the measures table.
         """
         sign, mean, tau, _ = self._structural_table()
         return sign, mean, tau
@@ -109,7 +110,7 @@ class DynamicConfig:
         return sign, mean, tau, allowed
 
     def drift_prior_arrays(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Return enabled mask, drift prior mean, drift prior tau arrays."""
+        """Which measures have an estimated drift term, and its regularization centre and tau (by measure)."""
         m = len(self.v_names)
         enabled = np.zeros(m, dtype=bool)
         mean = np.zeros(m, dtype=float)

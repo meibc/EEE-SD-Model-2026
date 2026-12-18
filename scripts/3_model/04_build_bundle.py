@@ -15,7 +15,7 @@ from artifacts.research_bundle import build_research_bundle  # noqa: E402
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", type=Path, default=ROOT / "results/02_inputs/epi_fit/epi_bundle.npz",
-                        help="Epidemiological posterior and CDC inputs (scripts/3_model/02_fit_epi_model.py).")
+                        help="HIV incidence model posterior and CDC inputs (scripts/3_model/02_fit_epi_model.py).")
     parser.add_argument("--fit", type=Path, default=ROOT / "results/03_fits/primary/fits/primary_fb_0.npz")
     parser.add_argument("--input-draws", type=Path, default=ROOT / "results/02_inputs/state_inputs.npz")
     parser.add_argument("--output", type=Path, default=ROOT / "results/03_fits/primary/bundles/primary_fb_0.npz")

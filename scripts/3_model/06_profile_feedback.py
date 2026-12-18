@@ -4,8 +4,9 @@ draw's loss summed over all units (nation, divisions, states). Each draw's best 
 (a parabola through the three grid points around the minimum). Run for the wording-adjusted AHS inputs (the
 primary) and the unadjusted ones (with the prevalence ratio from all AMIS cycles, as in unadjusted_fb_pos45).
 
-This chose the feedback values (config/specifications.py): +0.15 is the adjusted best fit, -0.075 and +0.30 the
-edges of its range, +0.45 the unadjusted best fit.
+This chose the feedback values (config/specifications.py): +0.15 is the median adjusted best fit, -0.075 and +0.30
+lie near the ends of its 95% range, and +0.45 is the grid value nearest the unadjusted median (+0.44). Profiled on
+the first --n-draws input draws (default 60).
 
 Outputs (results/05_sensitivity/feedback_profile/):
   profile_<inputs>.csv   loss by b, draw and unit
@@ -28,7 +29,6 @@ sys.path.insert(0, str(ROOT))
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from config.specifications import SPECIFICATIONS  # noqa: E402
 from data.state_inputs import StateInputs  # noqa: E402
 from pipeline.dynamic_fit import DynamicFitRunner  # noqa: E402
 
@@ -41,12 +41,12 @@ STATES = RESULTS / "02_inputs/state_screen/primary_states.csv"
 
 
 def profile_one(job) -> list[dict]:
+    """Fit every unit of the first ``n_draws`` draws with b held at ``b``; the final loss of each draw and unit."""
     which, b, n_draws = job
     path, change = INPUTS[which]
-    name = f"profile_{which}_{b}"
-    SPECIFICATIONS[name] = {"feedback": float(b), **change}
     states = pd.read_csv(STATES)["state"].astype(str).tolist()
-    runner = DynamicFitRunner(name, StateInputs.load(path), states, np.arange(n_draws))
+    runner = DynamicFitRunner(f"profile_{which}_{b}", StateInputs.load(path), states, np.arange(n_draws),
+                              change={"feedback": float(b), **change})
     rows = []
     for d in range(n_draws):
         for unit, fit in zip(runner.unit_ids, runner.fit_draw(d)):
@@ -74,10 +74,12 @@ def best_b(profile: pd.DataFrame) -> np.ndarray:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--n-draws", type=int, default=60)
+    parser.add_argument("--jobs", type=int, default=int(os.environ.get("MAX_JOBS", 3)),
+                        help="Fits run in parallel (default: MAX_JOBS, as in run_pipeline.sh, or 3).")
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     jobs = [(w, b, args.n_draws) for w in INPUTS for b in GRID]
-    with Pool(os.cpu_count() or 4) as pool:
+    with Pool(args.jobs) as pool:
         results = pool.map(profile_one, jobs)
     summary, curves = [], []
     for which in INPUTS:

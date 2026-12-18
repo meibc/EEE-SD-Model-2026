@@ -233,13 +233,12 @@ def dynamic_fit() -> pd.DataFrame:
         for u in range(X.shape[1]):
             offset[d, u, ahs] = feedback_input(obs[d, u, prep], obs[d, u, prep], b)
     fitted_logit = np.einsum("duij,dujt->duit", J, X[..., :-1]) + drift[..., None] + offset[..., :-1] + anchor[..., None]
-    if "sem_prep_pathways_population" in z.files and bool(z["sem_prep_pathways_population"]):
-        # pathways from PrEP act on population PrEP (models/dynamic/mixture.step_input)
-        lp = logit(np.clip(obs[:, :, prep], LOGIT_EPS, 1 - LOGIT_EPS), LOGIT_EPS)
-        shift = lp - lp.mean(-1, keepdims=True) - X[:, :, prep]                               # draws x units x T
-        col = np.array(J[..., prep], dtype=float)                                             # draws x units x m
-        col[..., prep] = 0.0
-        fitted_logit += col[..., None] * shift[:, :, None, :-1]
+    # pathways from PrEP act on population PrEP (models/dynamic/mixture.step_input)
+    lp = logit(np.clip(obs[:, :, prep], LOGIT_EPS, 1 - LOGIT_EPS), LOGIT_EPS)
+    shift = lp - lp.mean(-1, keepdims=True) - X[:, :, prep]                                   # draws x units x T
+    col = np.array(J[..., prep], dtype=float)                                                 # draws x units x m
+    col[..., prep] = 0.0
+    fitted_logit += col[..., None] * shift[:, :, None, :-1]
     fitted = inverse_logit(fitted_logit)
     fitted[:, :, prep] = ceiling[None, :, None] * fitted[:, :, prep] * (1 - fitted[:, :, ahs] * (1 - ratio[..., None]))
     obs = np.clip(obs, LOGIT_EPS, 1 - LOGIT_EPS)

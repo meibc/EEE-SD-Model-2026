@@ -14,8 +14,8 @@ from .loss import joint_loss, rebuild_from_theta
 def get_bounds(sign_mask, M, bounds_range, fixed=None):
     """Bounds on the free entries of J - I (the optimized parameters).
 
-    Off-diagonal entries (= J): ``bounds_range``, with sign-constrained pathways bounded at 0 on the
-    other side. Diagonal entries: J - I in [-1, bounds_range[1]], i.e. persistence J in [0, 1 + bounds_range[1]]
+    Off-diagonal entries (equal to those of J): ``bounds_range``, with sign-constrained pathways bounded at 0 on
+    the other side. Diagonal entries: J - I in [-1, bounds_range[1]], i.e. persistence J in [0, 1 + bounds_range[1]]
     ([0, 3] with the default (-2, 2)): non-negative (no oscillation) before the stability penalty acts.
     ``fixed`` (m x m, NaN = estimated) holds entries of J at a given value (both bounds set to it; on the
     diagonal the parameter is J - I).
@@ -40,7 +40,8 @@ def get_bounds(sign_mask, M, bounds_range, fixed=None):
 
 
 class CachedLossFunction:
-    """Cache loss/gradient evaluations at the same optimizer point."""
+    """Evaluates the loss once per optimizer point: SciPy asks for the loss and the gradient separately, and both
+    come from one joint_loss call."""
 
     def __init__(self, loss_fn):
         self._loss_fn = loss_fn
@@ -87,7 +88,6 @@ class JacobianEstimator:
         Xbar: np.ndarray,
         M: np.ndarray,
         sign_mask: np.ndarray,
-        u: np.ndarray,
         J_ref: np.ndarray | None = None,
         wJ: float | None = None,
         structural_prior_mean: np.ndarray | None = None,
@@ -99,17 +99,25 @@ class JacobianEstimator:
         offset: np.ndarray | None = None,
         prep_shift: tuple[int, np.ndarray] | None = None,
     ) -> JacobianFit:
-        """Fit one unit; return its J (m x m), drift and diagnostics."""
+        """Fit one unit; return its J (m x m), drift and diagnostics.
+
+        ``Xbar``: the unit's centred-logit trajectory (measure x period). ``M``: 1 where J is estimated (the diagonal
+        and the permitted pathways). ``sign_mask``: +1 / -1 for sign-constrained pathways, 0 otherwise.
+        ``J_ref`` / ``wJ``: the parent unit's J and
+        the shrinkage weight (None for the nation). ``structural_prior_*``: pathway and persistence regularization
+        (centre, tau; NaN = none). ``drift_*``: which measures have drift and its regularization. ``fixed``: entries
+        of J held at a value. ``offset`` / ``prep_shift``: see loss.joint_loss.
+        """
         m = M.shape[0]
         drift_enabled = np.zeros(m, dtype=bool) if drift_enabled is None else np.asarray(drift_enabled, dtype=bool)
         if drift_prior_mean is None:
-            drift_prior_mean = np.asarray(u, dtype=float)
+            drift_prior_mean = np.zeros(m, dtype=float)
         if drift_prior_tau is None:
             drift_prior_tau = np.full(m, np.nan, dtype=float)
 
         def loss_fn(theta_free):
             return joint_loss(
-                theta_free, Xbar, self.opt.wX, u, M,
+                theta_free, Xbar, self.opt.wX, M,
                 J_ref, wJ if wJ is not None else 0.0,
                 w_stab=self.opt.w_stab,
                 eps=self.opt.stability_eps,
@@ -141,7 +149,7 @@ class JacobianEstimator:
         best = int(np.argmin([r.fun for r in results]))
         result = results[best]
 
-        J_est, c_est = rebuild_from_theta(result.x, M, u, drift_enabled)
+        J_est, c_est = rebuild_from_theta(result.x, M, drift_enabled)
         final_loss, _, final_components = cached_loss(result.x)
         diagnostics = {
             "success": bool(result.success),
@@ -169,7 +177,11 @@ class JacobianEstimator:
         return starts
 
     def _initialize_JmI0(self, m: int, sign_mask: np.ndarray) -> np.ndarray:
-        """Deterministic start: diagonal J in (0.5, 1], off-diagonal entries small with the permitted sign."""
+        """Deterministic start: diagonal J in (0.5, 1], off-diagonal entries small with the permitted sign.
+
+        The random numbers are drawn for every signed entry of ``sign_mask`` (row order), including pathways that
+        are listed in config/dynamic_pathway_priors.csv but not estimated, so adding or removing signed rows there
+        changes this start."""
         rng = np.random.default_rng(seed=0)
         JmI0 = -self.opt.B0_diag * np.diag(rng.random(m))
         n_pos = int(np.sum(sign_mask == 1))

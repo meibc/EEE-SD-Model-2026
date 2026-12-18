@@ -5,6 +5,7 @@ seehcp,stigma_ahs,both,0.0,0.7,weak,Either sign: healthcare contact can expose m
 stigma_family,stigma_ahs,1,0.15,0.3,strong,Causal loop diagram; strong supporting evidence
 stigma_gss,stigma_ahs,1,0.15,0.3,strong,Causal loop diagram; strong supporting evidence
 stigma_ahs,seehcp,-1,-0.04,0.7,weak,Causal loop diagram; limited supporting evidence
+prep_used,seehcp,1,0.05,0.3,moderate,"Causal loop diagram: PrEP care involves regular provider visits; center 0.05 (rather than 0.15) keeps the loops among PrEP use, condomless sex, HIV testing and disclosure from being self-amplifying"
 prep_used,risk_behavior,1,0.05,0.3,moderate,"Causal loop diagram; center 0.05 (rather than 0.15) keeps the loops among PrEP use, condomless sex, HIV testing and disclosure from being self-amplifying"
 hivtest12,prep_used,1,0.05,0.3,moderate,"Not estimated: the PrEP row follows logistic diffusion with no inputs (pipeline/dynamic_fit.py, model_structure)"
 out_gid,prep_used,1,0.05,0.3,moderate,"Not estimated: the PrEP row follows logistic diffusion with no inputs (pipeline/dynamic_fit.py, model_structure)"
@@ -12,6 +13,7 @@ risk_behavior,prep_used,1,0.05,0.3,moderate,"Not estimated: the PrEP row follows
 stigma_ahs,prep_used,-1,-0.04,0.7,weak,Not estimated in J: AHS reaches PrEP use through the mixture (prevalence ratio r)
 risk_behavior,out_gid,1,0.05,0.3,moderate,"Causal loop diagram; center 0.05 (rather than 0.15) keeps the loops among PrEP use, condomless sex, HIV testing and disclosure from being self-amplifying"
 stigma_ahs,out_gid,-1,-0.15,0.3,strong,Causal loop diagram; strong supporting evidence
+prep_used,out_gid,1,0.05,0.3,moderate,"Causal loop diagram: PrEP care involves disclosure to the prescriber; center 0.05 (rather than 0.15) keeps the loops among PrEP use, condomless sex, HIV testing and disclosure from being self-amplifying"
 out_gid,hivtest12,1,0.05,0.3,moderate,"Causal loop diagram; center 0.05 (rather than 0.15) keeps the loops among PrEP use, condomless sex, HIV testing and disclosure from being self-amplifying"
 prep_used,hivtest12,1,0.05,0.3,moderate,"Causal loop diagram; center 0.05 (rather than 0.15) keeps the loops among PrEP use, condomless sex, HIV testing and disclosure from being self-amplifying"
 risk_behavior,hivtest12,1,0.05,0.3,moderate,"Causal loop diagram; center 0.05 (rather than 0.15) keeps the loops among PrEP use, condomless sex, HIV testing and disclosure from being self-amplifying"

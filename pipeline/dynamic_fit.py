@@ -60,7 +60,6 @@ class Specification:
     fit: FitSettings
     feedback: float
     evidence_path: Path
-    prep_pathways_population: bool = True     # pathways from PrEP in J act on population PrEP (always, in this model)
 
 
 def model_structure(config: DynamicConfig, v_names: list[str]) -> tuple[np.ndarray, np.ndarray]:
@@ -80,11 +79,15 @@ def model_structure(config: DynamicConfig, v_names: list[str]) -> tuple[np.ndarr
     return M, fixed
 
 
-def specification(name: str, config: DynamicConfig, v_names: list[str]) -> Specification:
-    """The model's settings with this specification's feedback and change applied."""
-    if name not in SPECIFICATIONS:
-        raise ValueError(f"Unknown specification {name!r}; expected one of {list(SPECIFICATIONS)}")
-    change = SPECIFICATIONS[name]
+def specification(name: str, config: DynamicConfig, v_names: list[str], change: dict | None = None) -> Specification:
+    """The model's settings with this specification's feedback and change applied.
+
+    ``change`` (keys as in config/specifications.py) is taken from SPECIFICATIONS[name] unless given, as for the
+    feedback profile (scripts/3_model/06)."""
+    if change is None:
+        if name not in SPECIFICATIONS:
+            raise ValueError(f"Unknown specification {name!r}; expected one of {list(SPECIFICATIONS)}")
+        change = SPECIFICATIONS[name]
     opt, shrink = OptimConfig(), ShrinkageConfig()
     sign, prior_mean, prior_tau = config.structural_prior_arrays()
     drift_enabled, drift_mean, drift_tau = config.drift_prior_arrays()
@@ -143,7 +146,8 @@ class DynamicFitRunner:
     """Fits one model specification to every selected input draw: the nation, the Census divisions and
     the selected states (models/dynamic/estimation/hierarchy.py), collecting the fits and their diagnostics."""
 
-    def __init__(self, name: str, inputs: StateInputs, selected_states: list[str], draw_indices: np.ndarray):
+    def __init__(self, name: str, inputs: StateInputs, selected_states: list[str], draw_indices: np.ndarray,
+                 change: dict | None = None):
         self.config = DynamicConfig()
         if inputs.v_names != list(self.config.v_names):
             raise ValueError("Model-input measures do not match the model")
@@ -157,7 +161,7 @@ class DynamicFitRunner:
         # Input draws for these units: draw x unit x measure x period (in fitting order)
         self.draws = np.asarray(inputs.observed_draws, dtype=float)[self.draw_indices][:, inputs.unit_index(self.unit_ids)]
 
-        self.spec = specification(name, self.config, self.v_names)
+        self.spec = specification(name, self.config, self.v_names, change)
         self.M, _ = model_structure(self.config, self.v_names)
         self.aprs = prevalence_ratios(self.units, self.draw_indices, self.spec.evidence_path)
         self.ceilings = prep_ceilings(self.unit_ids)
@@ -205,11 +209,9 @@ class DynamicFitRunner:
 
     def fit_draw(self, d: int) -> list[UnitFit]:
         """Fit draw ``d`` through the hierarchy."""
-        prep_pathways = None
-        if self.spec.prep_pathways_population:
-            prep_pathways = (self.prep, [self.draws[d, k, self.prep] for k in range(len(self.units))])
+        population_prep = [self.draws[d, k, self.prep] for k in range(len(self.units))]
         return fit_hierarchy(self.units, self.unit_data(d), self.spec.fit, self.M, self.feedback_offsets(d),
-                             prep_pathways)
+                             self.prep, population_prep)
 
     def run(self) -> "DynamicFitRunner":
         """Fit every draw, collecting the fits and one diagnostics row per draw and unit."""
@@ -259,7 +261,6 @@ class DynamicFitRunner:
             ahs_prep_evidence_path=np.asarray(str(self.spec.evidence_path)),
             mixture_prep_to_ahs=np.array(self.spec.feedback),                          # b
             mixture_prep_ceiling=self.ceilings,                                         # by unit
-            prep_pathways_population=np.array(self.spec.prep_pathways_population),
         )
         pd.DataFrame(self.diagnostics).to_csv(output_path.with_suffix(".loss_components.csv"), index=False)
 
