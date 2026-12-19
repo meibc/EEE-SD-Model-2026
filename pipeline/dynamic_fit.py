@@ -21,6 +21,10 @@ The model's PrEP structure (``model_structure``; models/dynamic/mixture.py):
     coordinate P0 / ceiling, so a change in AHS or r reaches them through P (models/dynamic/mixture.step_input; in
     the fit through prep_shift).
 
+Drift: every measure except PrEP has a zero-centred drift, regularized with scale (1 - persistence target) x
+DRIFT_EQUILIBRIUM_SCALE, so that the long-run shift it allows, c / (1 - phi), has the same scale for every measure
+(config/specifications.py).
+
 Model specifications (config/specifications.py) set b and, for the sensitivity analyses, change one component.
 """
 from __future__ import annotations
@@ -36,7 +40,7 @@ from config.dynamic import DynamicConfig
 from config.fit import EVIDENCE_SEED
 from config.optimization import OptimConfig
 from config.shrinkage import ShrinkageConfig
-from config.specifications import PERSISTENCE_CAP, SPECIFICATIONS
+from config.specifications import DRIFT_EQUILIBRIUM_SCALE, PERSISTENCE_CAP, SELECTIVE_DRIFT_TAU, SPECIFICATIONS
 from data.state_inputs import StateInputs
 from models.dynamic.estimation.hierarchy import FitSettings, UnitFit, fit_hierarchy
 from models.dynamic.mixture import feedback_input, prep_without_ahs
@@ -101,11 +105,25 @@ def specification(name: str, config: DynamicConfig, v_names: list[str], change: 
         shifted = np.minimum(prior_mean[idx] + change["persistence_shift"], PERSISTENCE_CAP)
         prior_mean[idx] = np.where(targeted, shifted, prior_mean[idx])
 
+    prep = v_names.index("prep_used")
+    if change.get("drift_selective"):
+        # Earlier specification: drift only for the measures in SELECTIVE_DRIFT_TAU (and PrEP's growth rate)
+        for k, v in enumerate(v_names):
+            if k != prep:
+                drift_enabled[k] = v in SELECTIVE_DRIFT_TAU
+                drift_tau[k] = SELECTIVE_DRIFT_TAU.get(v, np.nan)
+    # Drift scale from the equilibrium it allows: tau_c = (1 - persistence target) x drift_scale
+    from_persistence = drift_enabled & ~np.isfinite(drift_tau)
+    drift_tau[from_persistence] = ((1.0 - np.diag(prior_mean)[from_persistence])
+                                   * float(change.get("drift_scale", DRIFT_EQUILIBRIUM_SCALE)))
+    if not np.all(np.isfinite(drift_tau[drift_enabled]) & (drift_tau[drift_enabled] > 0)):
+        raise ValueError(f"Specification {name!r}: every enabled drift needs a positive scale")
+
     _, fixed = model_structure(config, v_names)
     prior_mean = np.where(np.isfinite(fixed), np.nan, prior_mean)   # no prior on held entries
     # PrEP drift = growth rate of logit(P0 / ceiling) per step: prior mean from the observed state S-curves, prior
     # SD left weak (config) so each state's growth follows its own data
-    drift_mean[v_names.index("prep_used")] = pd.read_csv(PREP_GROWTH_PATH).set_index("state").loc["prior", "slope"]
+    drift_mean[prep] = pd.read_csv(PREP_GROWTH_PATH).set_index("state").loc["prior", "slope"]
 
     fit = FitSettings(opt=opt, shrink=shrink, sign=sign, prior_mean=prior_mean, prior_tau=prior_tau,
                       drift_enabled=drift_enabled, drift_mean=drift_mean, drift_tau=drift_tau, fixed=fixed)

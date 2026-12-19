@@ -8,9 +8,19 @@ Keys:
     shrinkage_off      geographic shrinkage weights set to 0 (config/shrinkage.py)
     persistence_shift  persistence regularization centers shifted (every measure with one), capped at PERSISTENCE_CAP
     evidence           "all_years": AHS-PrEP prevalence ratio from all AMIS cycles (both AHS wordings)
+    drift_scale        equilibrium scale of the drift regularization (default DRIFT_EQUILIBRIUM_SCALE)
+    drift_selective    drift only for AHS and condomless sex, scale SELECTIVE_DRIFT_TAU (the earlier specification)
+
+Drift: every measure except PrEP has a zero-centred drift c. With persistence phi, a drift c alone moves the
+measure's long-run level by c / (1 - phi) on the logit scale, so its regularization scale is set from how far that
+level may plausibly move: tau_c = (1 - phi_target) x drift_scale, with phi_target the measure's persistence
+regularization centre (after any persistence_shift). PrEP's drift is its diffusion growth rate (config).
 """
 
 PERSISTENCE_CAP = 0.98
+DRIFT_EQUILIBRIUM_SCALE = 0.70           # logit; one scale of long-run departure from the state's 2018-2024 level.
+                                         # At persistence 0.5 this gives 0.35, the earlier scale for AHS and condomless sex
+SELECTIVE_DRIFT_TAU = {"stigma_ahs": 0.35, "risk_behavior": 0.35}
 
 SPECIFICATIONS = {
     # Primary model, one fit per feedback value (results/03_fits/primary). The values come from profiling b on the
@@ -31,9 +41,15 @@ SPECIFICATIONS = {
     "persistence_low": {"feedback": 0.0, "persistence_shift": -0.10},
     "persistence_high": {"feedback": 0.0, "persistence_shift": 0.10},
     "no_hierarchy": {"feedback": 0.0, "shrinkage_off": True},
+    "drift_tight": {"feedback": 0.0, "drift_scale": 0.35},
+    "drift_loose": {"feedback": 0.0, "drift_scale": 1.4},
+    "drift_selective": {"feedback": 0.0, "drift_selective": True},
     # The same changes at feedback -0.075, for the comparison between halving AHS and stigma-resilient services
     "evidence_all_years_fb_neg075": {"feedback": -0.075, "evidence": "all_years"},
     "persistence_low_fb_neg075": {"feedback": -0.075, "persistence_shift": -0.10},
     "persistence_high_fb_neg075": {"feedback": -0.075, "persistence_shift": 0.10},
     "no_hierarchy_fb_neg075": {"feedback": -0.075, "shrinkage_off": True},
+    "drift_tight_fb_neg075": {"feedback": -0.075, "drift_scale": 0.35},
+    "drift_loose_fb_neg075": {"feedback": -0.075, "drift_scale": 1.4},
+    "drift_selective_fb_neg075": {"feedback": -0.075, "drift_selective": True},
 }

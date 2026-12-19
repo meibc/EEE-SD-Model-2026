@@ -110,7 +110,10 @@ class DynamicConfig:
         return sign, mean, tau, allowed
 
     def drift_prior_arrays(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Which measures have an estimated drift term, and its regularization centre and tau (by measure)."""
+        """Which measures have an estimated drift term, and its regularization centre and tau (by measure).
+
+        A blank tau for an enabled measure is set from its persistence target (pipeline/dynamic_fit.specification;
+        config/specifications.py)."""
         m = len(self.v_names)
         enabled = np.zeros(m, dtype=bool)
         mean = np.zeros(m, dtype=float)
@@ -127,6 +130,6 @@ class DynamicConfig:
                 mean[k] = float(pm)
             if pd.notna(pt) and str(pt).strip() != "":
                 tau[k] = float(pt)
-            if enabled[k] and (not np.isfinite(tau[k]) or tau[k] <= 0):
-                raise ValueError(f"Enabled drift variable {var} must have positive drift_prior_tau")
+            if enabled[k] and np.isfinite(tau[k]) and tau[k] <= 0:
+                raise ValueError(f"Drift variable {var} has a non-positive drift_prior_tau")
         return enabled, mean, tau

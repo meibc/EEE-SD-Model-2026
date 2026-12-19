@@ -6,8 +6,9 @@ incidence (median and 95% interval), with the assumption changed, why it was tes
 Analyses: the reference (no PrEP -> AHS feedback) and the two other main feedback values (as in Table 1); the
 supplement feedback values (+0.30, the upper end of the range consistent with the wording-adjusted trends, and
 +0.45 with AHS not adjusted for the 2022 item change, fitted on the unadjusted inputs); and, each on the
-reference, the prevalence ratio from all AMIS cycles, lower and higher persistence priors and no geographic
-shrinkage (config/specifications.py).
+reference, the prevalence ratio from all AMIS cycles, lower and higher persistence priors, no geographic
+shrinkage, tighter and looser drift regularization and drift for AHS and condomless sex only
+(config/specifications.py).
 
 Also the paired sensitivity table (tableS12_sensitivity_paired.csv): for every specification, including the
 repeats at feedback -0.075, infections averted by halving AHS and by stigma-resilient services and their paired
@@ -57,6 +58,15 @@ ANALYSES = [
     ("No geographic shrinkage", "States fitted without shrinkage toward their division; no feedback",
      "Each state has three transitions; shrinkage borrows strength from its division", SENS / "no_hierarchy",
      "Effect from each state's own data alone."),
+    ("Tighter drift regularization", "Drift scale 0.35 logit of long-run shift instead of 0.70; no feedback",
+     "Drift absorbs change not explained by the pathways; its scale is a regularization choice",
+     SENS / "drift_tight", "Less room for change outside the pathways."),
+    ("Looser drift regularization", "Drift scale 1.4 logit of long-run shift instead of 0.70; no feedback",
+     "Drift absorbs change not explained by the pathways; its scale is a regularization choice",
+     SENS / "drift_loose", "More room for change outside the pathways."),
+    ("Drift for AHS and condomless sex only", "Earlier specification: drift only for AHS and condomless sex "
+     "(scale 0.35 each); no feedback", "Which measures may change outside the pathways is a structural choice",
+     SENS / "drift_selective", "Other measures change only through the pathways and persistence."),
 ]
 
 # Paired sensitivity table: (specification, feedback label, scenario directory)
@@ -74,6 +84,12 @@ PAIRED = [
     ("Higher persistence", "−0.075", SENS / "persistence_high_fb_neg075"),
     ("No geographic shrinkage", "0", SENS / "no_hierarchy"),
     ("No geographic shrinkage", "−0.075", SENS / "no_hierarchy_fb_neg075"),
+    ("Tighter drift regularization", "0", SENS / "drift_tight"),
+    ("Tighter drift regularization", "−0.075", SENS / "drift_tight_fb_neg075"),
+    ("Looser drift regularization", "0", SENS / "drift_loose"),
+    ("Looser drift regularization", "−0.075", SENS / "drift_loose_fb_neg075"),
+    ("Drift for AHS and condomless sex only", "0", SENS / "drift_selective"),
+    ("Drift for AHS and condomless sex only", "−0.075", SENS / "drift_selective_fb_neg075"),
 ]
 
 
