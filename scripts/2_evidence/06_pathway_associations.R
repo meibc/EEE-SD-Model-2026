@@ -4,7 +4,8 @@
 # For each estimated pathway source -> target (config/dynamic_pathway_priors.csv, without the pathways the model
 # does not estimate in its transition matrix: those into PrEP use and PrEP -> AHS), survey-weighted Poisson models
 # of the target, as in scripts/2_evidence/01 and 05 (median-55 states, old-wording cycles 2017-2021 so that AHS is
-# measured consistently, each state-period weighted to its sample size, demographic confounders and AMIS cycle):
+# measured consistently, each state-period weighted to its sample size, demographic confounders, AMIS cycle and
+# state fixed effects, so the associations are within states):
 #   single    the source alone, plus confounders
 #   mutual    all of the target's estimated sources together, plus confounders (the target's row of the model)
 # Prevalence ratios with 95% CIs. These are cross-sectional associations: they speak to direction and plausibility,
@@ -23,7 +24,7 @@ suppressPackageStartupMessages({
 
 output_path <- "results/02_inputs/pathway_associations.csv"
 old_wording_last_year <- 2021
-confounders <- c("insur_bin", "agecat", "rdrace", "school4", "cycle")
+confounders <- c("insur_bin", "agecat", "rdrace", "school4", "cycle", "state_calc")
 states <- read_csv("results/02_inputs/state_screen/median55_states.csv", show_col_types = FALSE)$state
 
 pathways <- read_csv("config/dynamic_pathway_priors.csv", show_col_types = FALSE) %>%
@@ -35,7 +36,7 @@ amis <- readRDS("results/01_weights/state_raked.rds")$variables %>%
   group_by(state_calc, year_group) %>%
   mutate(weight = raked_weight * n()) %>%          # each state-period weighted to its sample size
   ungroup() %>%
-  mutate(cycle = factor(survey_year), across(c(insur_bin, agecat, rdrace, school4), factor))
+  mutate(cycle = factor(survey_year), across(c(insur_bin, agecat, rdrace, school4, state_calc), factor))
 
 # Prevalence ratios for `sources` from a survey-weighted Poisson model of `target` (complete cases)
 fit <- function(target, sources, model) {

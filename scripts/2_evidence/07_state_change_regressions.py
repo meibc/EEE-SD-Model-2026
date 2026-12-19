@@ -4,8 +4,8 @@ model's regularization or geographic shrinkage. Supporting evidence (Supplementa
 For each estimated pathway source -> target (config/dynamic_pathway_priors.csv, without the pathways the model does
 not estimate in its transition matrix: those into PrEP use and PrEP -> AHS), ordinary least squares on the state
 input draws (logit scale, wording-adjusted AHS, population PrEP), one regression per draw:
-    change   d target ~ d source + target(t) + source(t) + interval     (the earlier audit's adjusted model,
-                                                                         with interval fixed effects)
+    change   d target ~ d source + target(t) + source(t) + interval     (change on change, adjusted for both
+                                                                         starting levels; interval fixed effects)
     lagged   target(t+1) ~ target(t) + all of the target's estimated sources at t + interval
              (the target's row of the transition, unregularized and pooled across states)
 Rows are state transitions 2018->2020, 2020->2022, 2022->2024. Two state sets: all 49 states in the inputs and the

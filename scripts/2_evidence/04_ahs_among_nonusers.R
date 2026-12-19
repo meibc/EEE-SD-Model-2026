@@ -24,7 +24,7 @@ output_csv <- "results/02_inputs/ahs_among_nonusers.csv"
 national <- readRDS("results/01_weights/national_raked.rds")$variables %>%
   select(survey_year, stigma_ahs, prep_used, national_weight) %>%
   filter(!is.na(stigma_ahs), !is.na(prep_used)) %>%
-  mutate(nonuser = as.numeric(prep_used == 0), ahs_nonuser = stigma_ahs * nonuser, ahs_user = stigma_ahs * (1 - nonuser))
+  mutate(nonuser = as.numeric(prep_used == 0), ahs_nonuser = stigma_ahs * nonuser)
 
 proportion <- function(design, variable) {
   e <- svyciprop(reformulate(variable), design, method = "logit")

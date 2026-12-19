@@ -2,7 +2,8 @@
 # PrEP use directly (through the mixture) and general social and family stigma only through their pathways to AHS.
 #
 # Survey-weighted Poisson models of past-year PrEP use, as in scripts/2_evidence/01 (same states, old-wording cycles
-# 2017-2021, each state-period weighted to its sample size, same confounders), among respondents with all three
+# 2017-2021, each state-period weighted to its sample size, same confounders, plus state fixed effects so that
+# the associations are within states, as in 01), among respondents with all three
 # stigma measures: (1) AHS alone, (2) AHS, general social and family stigma together, and (3) three exclusive
 # groups (no stigma; general social or family stigma only; AHS) against no stigma.
 #
@@ -27,15 +28,16 @@ amis <- readRDS("results/01_weights/state_raked.rds")$variables %>%
   mutate(weight = raked_weight * n()) %>%
   ungroup() %>%
   mutate(cycle = factor(survey_year), across(c(insur_bin, agecat, rdrace, school4), factor)) %>%
-  select(prep_used, stigma_ahs, stigma_gss, stigma_family, all_of(confounders), weight) %>%
+  select(prep_used, stigma_ahs, stigma_gss, stigma_family, all_of(confounders), state_calc, weight) %>%
   drop_na() %>%
-  mutate(group = factor(case_when(stigma_ahs == 1 ~ "ahs",
+  mutate(state_calc = factor(state_calc),
+         group = factor(case_when(stigma_ahs == 1 ~ "ahs",
                                   stigma_gss == 1 | stigma_family == 1 ~ "other_stigma_only",
                                   TRUE ~ "no_stigma"),
                         levels = c("no_stigma", "other_stigma_only", "ahs")))
 
 design <- svydesign(ids = ~1, weights = ~weight, data = amis)
-rhs <- paste(confounders, collapse = " + ")
+rhs <- paste(c(confounders, "state_calc"), collapse = " + ")
 
 fit <- function(terms, model) {
   f <- svyglm(as.formula(paste("prep_used ~", terms, "+", rhs)), design = design, family = quasipoisson())

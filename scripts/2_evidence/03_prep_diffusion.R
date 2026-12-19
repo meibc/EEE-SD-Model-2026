@@ -13,7 +13,8 @@
 # PrEP among men without AHS. For each primary state, P0 = P / (1 - A (1 - r)) in each AMIS cycle 2017-2024 (P, A
 # weighted state values; A wording-adjusted from 2022 as in scripts/1_data/03; r the state's prevalence ratio,
 # scripts/2_evidence/01) and logit(P0 / ceiling) is regressed on year (weights 1 / sampling variance, delta method,
-# Kish effective n). The prior mean is the random-effects mean of the state slopes (DerSimonian-Laird), per
+# Kish effective n; lm() rescales each slope's SE by the residual scatter, which is below the sampling noise in every
+# state because PrEP is raked to CDC targets). The prior mean is the random-effects mean of the state slopes (DerSimonian-Laird), per
 # two-year step; the between-state SD is reported (the model keeps a weak prior SD so states follow their data).
 #
 # Inputs: results/01_weights/state_raked.rds, results/01_weights/state_model_inputs.xlsx (states sheet),
