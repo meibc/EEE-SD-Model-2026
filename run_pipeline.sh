@@ -11,7 +11,9 @@
 #   data         R: AMIS file, CDC stocks, state weights and bootstrap (wording-adjusted and unadjusted),
 #                precision screen, reported constants, national weights   needs inputs/restricted/ (AMIS)
 #   evidence     R: AHS-PrEP prevalence ratio, 2022 wording items, PrEP diffusion inputs (ceilings, observed growth),
-#                AHS among PrEP non-users by cycle, associations of the three stigma measures with PrEP use
+#                AHS among PrEP non-users by cycle, associations of the three stigma measures with PrEP use,
+#                respondent-level evidence for the pathways (the state-change regressions, 2_evidence/07, run in the
+#                model stage because they read the model-input file)
 #   model        Python: model-input files, dynamic-model fits (in parallel), bundles, scenario runs (in parallel)
 #   results      Python: paper figures and tables, and every number quoted in the text (results/paper/)
 #   demographic  R + Python: demographic-group trajectories (results/08_demographic/; figure in results/paper/supplement/)
@@ -84,6 +86,7 @@ if has evidence; then
   Rscript scripts/2_evidence/03_prep_diffusion.R > "$LOG/evidence_03_prep_diffusion.log" 2>&1
   Rscript scripts/2_evidence/04_ahs_among_nonusers.R > "$LOG/evidence_04_nonusers.log" 2>&1
   Rscript scripts/2_evidence/05_stigma_types_prep.R > "$LOG/evidence_05_stigma_types.log" 2>&1
+  Rscript scripts/2_evidence/06_pathway_associations.R > "$LOG/evidence_06_pathways.log" 2>&1
 fi
 
 if has model; then
@@ -93,6 +96,8 @@ if has model; then
     --bootstrap-path $IN/state_bootstrap_ahs_unadjusted/state_input_draws.csv.gz \
     --data-path results/01_weights/state_model_inputs_ahs_unadjusted.xlsx \
     --output-path $UNADJ_INPUTS > "$LOG/model_01_inputs_unadjusted.log" 2>&1
+  # Pathway evidence from state changes between survey periods (reads the model-input file)
+  $PY scripts/2_evidence/07_state_change_regressions.py > "$LOG/evidence_07_state_changes.log" 2>&1
 
   if has data && [ "${EPI_FIT:-0}" != 1 ]; then
     EPI_FIT=1
