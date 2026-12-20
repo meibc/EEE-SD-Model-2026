@@ -12,12 +12,12 @@ class Unit:
     amis_years: np.ndarray                   # (T,)
     amis_values: np.ndarray                  # (m, T)
 
-    cdc_years: np.ndarray | None = None         # (T_cdc,)
+    cdc_years: np.ndarray | None = None         # (T_cdc,); CDC series, set only when units are rebuilt from a bundle
     cdc_values: np.ndarray | None = None        # (m, T_cdc)
     cdc_names: list[str] | None = None
 
-    sample_size: float | None = None    # For shrinkage calculation
-    census_div: int | None = None       # For state → division mapping
+    sample_size: float | None = None    # states: respondents over all periods; sets the shrinkage weight (config/shrinkage.py)
+    census_div: int | None = None       # Census division (the state's parent in the hierarchical fit)
 
     def get_cdc(self, name: str) -> np.ndarray | None:
         """Get single CDC variable by name."""

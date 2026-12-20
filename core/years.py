@@ -8,6 +8,8 @@ from scipy.interpolate import interp1d
 def align_to_years(years_src: np.ndarray, values_src: np.ndarray, years_tgt: np.ndarray) -> np.ndarray:
     """Interpolate or extrapolate values onto target years along their final (period) axis.
 
+    Linear in the values; target years outside the source range are extrapolated from the two nearest periods.
+
     ``values_src`` may be period or measure x period; the returned array preserves any leading measure
     axis and replaces the final axis with the target periods.
     """

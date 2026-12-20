@@ -67,7 +67,10 @@ class UnitDataBuilder:
         }
 
     def _build_division_weighted_amis(self, division_id: int, years, measure_names) -> np.ndarray:
-        """Return respondent-count-weighted state averages for one Census division."""
+        """Return respondent-count-weighted state averages for one Census division.
+
+        Descriptive only: nothing downstream uses division point estimates (the fits use the division draws built
+        from respondents in scripts/1_data/04). The weight is each state's respondent count over all periods."""
         states_df = self.tbl_states[self.tbl_states["Census_div"] == division_id]
         if states_df.empty:
             raise ValueError(f"No states for division {division_id}")
@@ -96,7 +99,9 @@ class ModelInputWorkbook:
         self.v_names = list(v_names)
 
     def units(self) -> list[Unit]:
-        """The nation, then each Census division followed by its states (AMIS trends and states sheets)."""
+        """The nation, then each Census division followed by its states (AMIS trends and states sheets).
+
+        The nation row is the workbook's USA estimate (states weighted by MSM population, scripts/1_data/03)."""
         tbl_all = pd.read_excel(self.path, sheet_name="trends")
         tbl_states = pd.read_excel(self.path, sheet_name="states")
         ts_amis = sorted(tbl_all["Year"].unique())
@@ -110,7 +115,7 @@ class ModelInputWorkbook:
         return units
 
     def covariance(self) -> np.ndarray:
-        """Pooled weighted covariance of the measures (workbook "cov" sheet)."""
+        """Pooled weighted covariance of the measures (workbook "cov" sheet); stored, not used downstream."""
         cov = pd.read_excel(self.path, sheet_name="cov")
         if list(cov.columns) != self.v_names:
             raise ValueError(f"Covariance sheet variables {list(cov.columns)} do not match model order {self.v_names}")

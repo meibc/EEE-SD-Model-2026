@@ -4,7 +4,8 @@
 Reads the respondent-bootstrap estimates (scripts/1_data/04) and the model-input workbook (scripts/1_data/03), and
 writes the observed draws (draw x unit x measure x period), point estimates, units with their
 divisions and sample sizes, and the covariance, in the model's order (data/state_inputs.py).
-The HIV incidence model fit (3_model/02), the dynamic-model fits (03) and the bundle (04) read only this file. Requires the
+The HIV incidence model fit (3_model/02), the dynamic-model fits (03) and the bundle (04) take their survey data only from
+this file. Requires the
 R-prepared estimates to be complete and clips probability boundaries for finite logit transformation.
 Division fallback is completed and audited upstream in scripts/1_data/04_state_bootstrap.R.
 

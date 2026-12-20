@@ -7,9 +7,12 @@ measure and period order:
     observed_draws    draw x unit x measure x period   bootstrap estimates, clipped to [eps, 1 - eps]
                                                        (PROB_EPS: only keeps logits finite; the fit clips
                                                        to LOGIT_EPS)
-    observed_point    unit x measure x period          workbook point estimates (NaN where none)
+    observed_point    unit x measure x period          workbook point estimates (NaN where none). Used for the
+                                                       observed points in the bundle (sem_obs, states) and as the
+                                                       HIV incidence model's AMIS inputs; the dynamic fits use
+                                                       observed_draws
     unit_ids, unit_kinds, census_divisions, sample_sizes
-    covariance        measure x measure                pooled covariance (workbook "cov" sheet)
+    covariance        measure x measure                pooled covariance (workbook "cov" sheet); not used downstream
     v_names, years, source_draw_ids, and the source paths and workbook SHA-256
 
 The units are the nation, then each Census division followed by its states. The state fits
