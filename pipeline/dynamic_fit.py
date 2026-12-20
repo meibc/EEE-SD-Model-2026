@@ -14,7 +14,7 @@ The model's PrEP structure (``model_structure``; models/dynamic/mixture.py):
     SE (log scale). r is a total effect (it includes the routes through disclosure and testing).
   - The PrEP row of the state is P0 / ceiling (each unit's willingness ceiling, scripts/2_evidence/03) and follows
     logistic diffusion: persistence held at 1, no inputs, so logit(P0 / ceiling) moves by the unit's PrEP drift
-    (growth rate) each step; the growth-rate prior mean is the random-effects mean of the observed state slopes.
+    (growth rate) each step. The growth rate is estimated from each unit's own trajectory, without regularization.
   - PrEP -> AHS is the held feedback b, acting on population PrEP outside J: a known input to AHS in the fit
     (feedback_offsets), applied at each two-year step in the projection (pipeline/projection.py).
   - The pathways from PrEP in J (to HIV testing and condomless sex) act on population PrEP P, not on the PrEP
@@ -112,17 +112,22 @@ def specification(name: str, config: DynamicConfig, v_names: list[str], change: 
             if k != prep:
                 drift_enabled[k] = v in SELECTIVE_DRIFT_TAU
                 drift_tau[k] = SELECTIVE_DRIFT_TAU.get(v, np.nan)
+    # PrEP growth rate: not regularized (no scale)
+    drift_tau[prep] = np.nan
     # Drift scale from the equilibrium it allows: tau_c = (1 - persistence target) x drift_scale
     from_persistence = drift_enabled & ~np.isfinite(drift_tau)
+    from_persistence[prep] = False
     drift_tau[from_persistence] = ((1.0 - np.diag(prior_mean)[from_persistence])
                                    * float(change.get("drift_scale", DRIFT_EQUILIBRIUM_SCALE)))
-    if not np.all(np.isfinite(drift_tau[drift_enabled]) & (drift_tau[drift_enabled] > 0)):
-        raise ValueError(f"Specification {name!r}: every enabled drift needs a positive scale")
+    regularized = drift_enabled.copy()
+    regularized[prep] = False
+    if not np.all(np.isfinite(drift_tau[regularized]) & (drift_tau[regularized] > 0)):
+        raise ValueError(f"Specification {name!r}: every enabled drift except PrEP needs a positive scale")
 
     _, fixed = model_structure(config, v_names)
     prior_mean = np.where(np.isfinite(fixed), np.nan, prior_mean)   # no prior on held entries
-    # PrEP drift = growth rate of logit(P0 / ceiling) per step: prior mean from the observed state S-curves, prior
-    # SD left weak (config) so each state's growth follows its own data
+    # PrEP drift = growth rate of logit(P0 / ceiling) per step. Not regularized, so its centre is only the
+    # optimizer's starting value: the random-effects mean of the observed state slopes (scripts/2_evidence/03)
     drift_mean[prep] = pd.read_csv(PREP_GROWTH_PATH).set_index("state").loc["prior", "slope"]
 
     fit = FitSettings(opt=opt, shrink=shrink, sign=sign, prior_mean=prior_mean, prior_tau=prior_tau,

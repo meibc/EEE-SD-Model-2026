@@ -10,7 +10,7 @@
 # Stages (scripts/<stage>/, numbered in run order):
 #   data         R: AMIS file, CDC stocks, state weights and bootstrap (wording-adjusted and unadjusted),
 #                precision screen, reported constants, national weights   needs inputs/restricted/ (AMIS)
-#   evidence     R: AHS-PrEP prevalence ratio, 2022 wording items, PrEP diffusion inputs (ceilings, growth prior),
+#   evidence     R: AHS-PrEP prevalence ratio, 2022 wording items, PrEP diffusion inputs (ceilings, observed growth),
 #                AHS among PrEP non-users by cycle, associations of the three stigma measures with PrEP use
 #   model        Python: model-input files, dynamic-model fits (in parallel), bundles, scenario runs (in parallel)
 #   results      Python: paper figures and tables, and every number quoted in the text (results/paper/)

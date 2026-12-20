@@ -76,11 +76,12 @@ def specification_table() -> pd.DataFrame:
     for i, v in enumerate(v_names):
         if not fit.drift_enabled[i]:
             rows.append(("Drift", LABELS[v], "Fixed at 0", ""))
+        elif i == prep:
+            rows.append(("Drift", LABELS[v], "Estimated, not regularized",
+                         "Growth rate of logit(P0 / ceiling) per step, from each state's own trajectory"))
         else:
-            note = ("Growth rate of logit(P0 / ceiling) per step: random-effects mean of the observed state slopes "
-                    "(scripts/2_evidence/03)") if i == prep else variables.loc[v, "drift_note"]
             rows.append(("Drift regularization (center, scale)", LABELS[v],
-                         f"{fit.drift_mean[i]:.2f}, {fit.drift_tau[i]:.3f}", note))
+                         f"{fit.drift_mean[i]:.2f}, {fit.drift_tau[i]:.3f}", variables.loc[v, "drift_note"]))
     for i, v in enumerate(v_names):
         if i == prep:
             rows.append(("Persistence", LABELS[v], "Held at 1",

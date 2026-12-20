@@ -14,7 +14,7 @@ Keys:
 Drift: every measure except PrEP has a zero-centred drift c. With persistence phi, a drift c alone moves the
 measure's long-run level by c / (1 - phi) on the logit scale, so its regularization scale is set from how far that
 level may plausibly move: tau_c = (1 - phi_target) x drift_scale, with phi_target the measure's persistence
-regularization centre (after any persistence_shift). PrEP's drift is its diffusion growth rate (config).
+regularization centre (after any persistence_shift). PrEP's drift is its diffusion growth rate, not regularized.
 """
 
 PERSISTENCE_CAP = 0.98

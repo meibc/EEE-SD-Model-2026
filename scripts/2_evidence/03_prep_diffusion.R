@@ -1,5 +1,5 @@
-# Inputs for the PrEP diffusion (pipeline/dynamic_fit.py): each unit's PrEP ceiling and the regularization center
-# for the growth rate of PrEP toward it.
+# Inputs for the PrEP diffusion (pipeline/dynamic_fit.py): each unit's PrEP ceiling, and the observed growth rate of
+# PrEP toward it (descriptive; its random-effects mean is only the fit's starting value).
 #
 # 1. Ceiling: the share of men without anticipated healthcare stigma (AHS) who use PrEP or would be willing to.
 # Ceiling = users + (1 - users) x willing non-users, among respondents without AHS, AMIS 2022-2024, state
@@ -9,20 +9,21 @@
 # Divisions and the nation are respondent-count-weighted averages of their states' shrunk ceilings, as the
 # model inputs average states into divisions (data/workbook.py).
 #
-# 2. Growth-rate prior: in the model logit(P0 / ceiling) rises by the unit's PrEP drift each two-year step, P0 being
+# 2. Observed growth rates: in the model logit(P0 / ceiling) rises by the unit's PrEP drift each two-year step, P0 being
 # PrEP among men without AHS. For each primary state, P0 = P / (1 - A (1 - r)) in each AMIS cycle 2017-2024 (P, A
 # weighted state values; A wording-adjusted from 2022 as in scripts/1_data/03; r the state's prevalence ratio,
 # scripts/2_evidence/01) and logit(P0 / ceiling) is regressed on year (weights 1 / sampling variance, delta method,
 # Kish effective n; lm() rescales each slope's SE by the residual scatter, which is below the sampling noise in every
-# state because PrEP is raked to CDC targets). The prior mean is the random-effects mean of the state slopes (DerSimonian-Laird), per
-# two-year step; the between-state SD is reported (the model keeps a weak prior SD so states follow their data).
+# state because PrEP is raked to CDC targets). The random-effects mean of the state slopes (DerSimonian-Laird), per two-year step,
+# is the optimizer's starting value for each unit's PrEP growth rate, which the fit estimates without regularization;
+# the between-state SD is reported.
 #
 # Inputs: results/01_weights/state_raked.rds, results/01_weights/state_model_inputs.xlsx (states sheet),
 #         results/01_weights/ahs_wording_shift.csv, results/02_inputs/ahs_prep_evidence.csv,
 #         results/02_inputs/state_screen/primary_states.csv, inputs/restricted/amis_raw (willing_prep, 2022-2024)
 # Outputs: results/02_inputs/prep_ceiling.csv (unit_id, unit_kind, ceiling, and for states the unshrunk estimate,
 #          effective n and shrinkage weight); results/02_inputs/prep_growth.csv (state slopes and, in the row
-#          "prior", the prior mean and SD). Aggregates only.
+#          "prior", the random-effects mean and between-state SD). Aggregates only.
 #
 # Run from the repository root: Rscript scripts/2_evidence/03_prep_diffusion.R
 
@@ -87,7 +88,7 @@ cat(sprintf("Primary-state ceiling (pooled, unshrunk): %.3f; between-state SD (l
 print(out %>% filter(unit_kind != "state" | unit_id %in% primary) %>% mutate(across(where(is.numeric), ~ round(.x, 3))) %>%
         as.data.frame(), row.names = FALSE)
 
-# ---- 2. Growth-rate prior ---------------------------------------------------------------------------
+# ---- 2. Observed growth rates ---------------------------------------------------------------------------
 shift <- read_csv("results/01_weights/ahs_wording_shift.csv", show_col_types = FALSE)$shift_log_odds
 ratio <- read_csv("results/02_inputs/ahs_prep_evidence.csv", show_col_types = FALSE) %>% select(state, r = apr_pooled)
 annual <- readRDS("results/01_weights/state_raked.rds")$variables %>%
