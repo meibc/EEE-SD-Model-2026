@@ -130,7 +130,7 @@ def relationship() -> None:
                           ("unadjusted", "AHS not adjusted for the 2022 item change")):
         r = bb.loc[inputs]
         out(f"- PrEP → AHS feedback best fitting the observed trends ({label}; {r.draws:.0f} draws): "
-            f"{ci(r.best_b_median, r.best_b_low, r.best_b_high, lambda v: f'{v:+.2f}')}; "
+            f"{ci(r.best_b_median, r.best_b_low, r.best_b_high, lambda v: f'{v:+.2f}' if round(v, 2) == round(v, 3) else f'{v:+.3f}')}; "
             f"{100 * r.share_b_le_0:.0f}% of draws at or below 0. [results/05_sensitivity/feedback_profile/best_b.csv]")
     t = pd.read_csv(DATA / "fig3_ahs_trajectories.csv", dtype={"feedback": str}).set_index(["feedback", "arm", "year"])
     for f, label in FEEDBACK.items():

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Profile the PrEP -> AHS feedback b: refit the primary model with b held at each value on a grid and record each
-draw's loss summed over all units (nation, divisions, states). Each draw's best b is the minimum of its loss curve
-(a parabola through the three grid points around the minimum). Run for the wording-adjusted AHS inputs (the
-primary) and the unadjusted ones (with the prevalence ratio from all AMIS cycles, as in unadjusted_fb_pos45).
+draw's loss summed over all units (nation, divisions, states). Each draw's best b is the grid value with the lowest
+summed loss. Run for the wording-adjusted AHS inputs (the primary) and the unadjusted ones (with the prevalence
+ratio from all AMIS cycles, as in unadjusted_fb_pos45).
 
-This chose the feedback values (config/specifications.py): +0.15 is the median adjusted best fit, -0.075 and +0.30
-lie near the ends of its 95% range, and +0.45 is the grid value nearest the unadjusted median (+0.44). Profiled on
-the first --n-draws input draws (default 60).
+This chose the feedback values (config/specifications.py): with adjusted AHS the median best b is +0.15 and its
+95% range is -0.075 to +0.30; with unadjusted AHS the median is +0.45. Profiled on the first --n-draws input draws
+(default 60).
 
 Outputs (results/05_sensitivity/feedback_profile/):
   profile_<inputs>.csv   loss by b, draw and unit
@@ -56,19 +56,9 @@ def profile_one(job) -> list[dict]:
 
 
 def best_b(profile: pd.DataFrame) -> np.ndarray:
-    """Each draw's minimizing b: parabola through the three grid points around the minimum (grid edge otherwise)."""
+    """Each draw's best b: the grid value with the lowest loss summed over all units."""
     total = profile.groupby(["draw", "b"])["loss"].sum().unstack()
-    grid = total.columns.to_numpy(dtype=float)
-    out = []
-    for _, row in total.iterrows():
-        y = row.to_numpy()
-        i = int(np.argmin(y))
-        if 0 < i < len(y) - 1:
-            a, c, _ = np.polyfit(grid[i - 1:i + 2], y[i - 1:i + 2], 2)
-            out.append(-c / (2 * a) if a > 0 else grid[i])
-        else:
-            out.append(grid[i])
-    return np.array(out)
+    return total.columns.to_numpy(dtype=float)[np.argmin(total.to_numpy(), axis=1)]
 
 
 def main() -> None:

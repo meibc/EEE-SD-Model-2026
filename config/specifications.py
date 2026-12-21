@@ -24,17 +24,17 @@ SELECTIVE_DRIFT_TAU = {"stigma_ahs": 0.35, "risk_behavior": 0.35}
 
 SPECIFICATIONS = {
     # Primary model, one fit per feedback value (results/03_fits/primary). The values come from profiling b on the
-    # observed trends (scripts/3_model/06_profile_feedback.py, 60 bootstrap replicates): with wording-adjusted AHS
-    # the median best-fitting b is +0.15 (2.5th-97.5th percentiles -0.07 to +0.29); with unadjusted AHS, +0.44
-    # (+0.24 to +0.58). Main set: -0.075 (near the lower end of the best-fitting range), 0 (no feedback, the
-    # reference) and +0.15 (the median best-fitting value). Sensitivity: +0.30 (near the upper end) and
-    # unadjusted_fb_pos45 below.
+    # observed trends (scripts/3_model/06_profile_feedback.py, 60 bootstrap replicates; each replicate's best b is
+    # the grid value with the lowest summed loss): with wording-adjusted AHS the median best b is +0.15 (2.5th-97.5th
+    # percentiles -0.075 to +0.30); with unadjusted AHS, +0.45 (+0.225 to +0.60). Main set: -0.075 (the lower end of
+    # the best-fitting range), 0 (no feedback, the reference) and +0.15 (the median best-fitting value).
+    # Sensitivity: +0.30 (the upper end) and unadjusted_fb_pos45 below.
     "primary_fb_neg075": {"feedback": -0.075},
     "primary_fb_0": {"feedback": 0.0},
     "primary_fb_pos15": {"feedback": 0.15},
     "primary_fb_pos30": {"feedback": 0.30},
     # No AHS wording adjustment: fitted on the unadjusted inputs (run_pipeline.sh, --input-draws) at their
-    # best-fitting feedback (+0.44, run at the nearest grid value), with the prevalence ratio from all cycles
+    # median best-fitting feedback (+0.45), with the prevalence ratio from all cycles
     "unadjusted_fb_pos45": {"feedback": 0.45, "evidence": "all_years"},
     # Sensitivity analyses: primary_fb_0 with one change (results/05_sensitivity/specifications)
     "evidence_all_years": {"feedback": 0.0, "evidence": "all_years"},
