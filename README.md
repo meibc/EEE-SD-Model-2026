@@ -92,7 +92,7 @@ All commands run from the repository root.
 | Stage | What it does |
 |---|---|
 | `data` | Clean AMIS; build CDC stocks; state raking weights and the 500-replicate respondent bootstrap (wording-adjusted and unadjusted AHS); state precision screen; national weights |
-| `evidence` | AHS-PrEP prevalence ratios; the 2022 AHS wording change; PrEP ceilings and observed growth; AHS among PrEP non-users; associations of the three stigma measures with PrEP use; respondent-level and state-change evidence for the pathways (the state-change regressions run in the `model` stage, after the model-input file) |
+| `evidence` | AHS-PrEP prevalence ratios; the 2022 AHS wording change; PrEP ceilings; AHS among PrEP non-users; associations of the three stigma measures with PrEP use; respondent-level and state-change evidence for the pathways (the state-change regressions run in the `model` stage, after the model-input file) |
 | `model` | Model-input files; HIV incidence model calibration; 19 prevention-system model fits (4 feedback values, 15 sensitivity fits); feedback profile; research bundles; 22 scenario runs |
 | `results` | Paper figures and tables (`results/paper/`) |
 | `demographic` | Weighted trajectories by race and ethnicity and by age group |

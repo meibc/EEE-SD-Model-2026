@@ -49,7 +49,6 @@ INPUTS_DIR = Path(__file__).resolve().parents[1] / "results/02_inputs"
 EVIDENCE_PATH = INPUTS_DIR / "ahs_prep_evidence.csv"                       # scripts/2_evidence/01
 EVIDENCE_ALL_YEARS_PATH = INPUTS_DIR / "ahs_prep_evidence_all_years.csv"   # scripts/2_evidence/01
 PREP_CEILING_PATH = INPUTS_DIR / "prep_ceiling.csv"                        # scripts/2_evidence/03
-PREP_GROWTH_PATH = INPUTS_DIR / "prep_growth.csv"                          # scripts/2_evidence/03
 LOSS_COMPONENTS = ("LX", "LJ", "L_prior_J", "L_prior_c", "L_stab")
 
 
@@ -126,9 +125,8 @@ def specification(name: str, config: DynamicConfig, v_names: list[str], change: 
 
     _, fixed = model_structure(config, v_names)
     prior_mean = np.where(np.isfinite(fixed), np.nan, prior_mean)   # no prior on held entries
-    # PrEP drift = growth rate of logit(P0 / ceiling) per step. Not regularized, so its centre is only the
-    # optimizer's starting value: the random-effects mean of the observed state slopes (scripts/2_evidence/03)
-    drift_mean[prep] = pd.read_csv(PREP_GROWTH_PATH).set_index("state").loc["prior", "slope"]
+    # PrEP drift = growth rate of logit(P0 / ceiling) per step. Not regularized; the optimizer starts each unit at
+    # its mean observed step (models/dynamic/estimation/hierarchy.py)
 
     fit = FitSettings(opt=opt, shrink=shrink, sign=sign, prior_mean=prior_mean, prior_tau=prior_tau,
                       drift_enabled=drift_enabled, drift_mean=drift_mean, drift_tau=drift_tau, fixed=fixed)

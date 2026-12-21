@@ -71,10 +71,14 @@ def fit_hierarchy(units, unit_Y: list[np.ndarray], settings: FitSettings, M: np.
         Xbar = FeatureTransformer(reference_logits=anchor).transform(Y)
         prep_shift = (prep, prep_pathway_shift(population_prep[k], population_prep[k], Xbar[prep]))
         J_ref, wJ = shrinkage_reference(unit, settings.shrink, us_J, division_J)
+        # PrEP growth rate (not regularized): the optimizer starts at the unit's mean observed step in its PrEP row
+        drift_start = np.asarray(settings.drift_mean, dtype=float).copy()
+        step = np.nanmean(np.diff(Xbar[prep]))
+        drift_start[prep] = step if np.isfinite(step) else 0.0
         result = JacobianEstimator(opt).fit(
             Xbar=Xbar, M=M, sign_mask=settings.sign, J_ref=J_ref, wJ=wJ,
             structural_prior_mean=settings.prior_mean, structural_prior_tau=settings.prior_tau,
-            drift_enabled=settings.drift_enabled, drift_prior_mean=settings.drift_mean,
+            drift_enabled=settings.drift_enabled, drift_prior_mean=drift_start,
             drift_prior_tau=settings.drift_tau, fixed=settings.fixed, offset=offset, prep_shift=prep_shift,
         )
         fits.append(UnitFit(result.J, anchor, result.drift, result.diagnostics, wJ))
