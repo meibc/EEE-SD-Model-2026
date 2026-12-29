@@ -29,6 +29,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from config.projection import N_SAMPLES, SEED  # noqa: E402
 from reporting import sources, style  # noqa: E402
+from models.dynamic.mixture import prep_with_ahs, prep_without_ahs  # noqa: E402
 from reporting.summaries import interval, primary_states  # noqa: E402
 
 SUPPLEMENT, DATA = sources.SUPPLEMENT, sources.SOURCE_DATA
@@ -39,8 +40,8 @@ PERIOD_LABELS = {2018: "2017–18", 2020: "2019–20", 2022: "2021–22", 2024: 
 
 def composition(A: np.ndarray, P: np.ndarray, r: np.ndarray, w: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Per draw (rows), pooled over states (columns, weights w): AHS among all men and among PrEP non-users."""
-    p0 = P / (1 - A * (1 - r))
-    ahs_nonuser = A * (1 - r * p0)                 # share of all men who report AHS and do not use PrEP
+    p0 = prep_without_ahs(P, A, r, clip=False)
+    ahs_nonuser = A * (1 - prep_with_ahs(p0, r))   # share of all men who report AHS and do not use PrEP
     return (A * w).sum(1) / w.sum(), (ahs_nonuser * w).sum(1) / ((1 - P) * w).sum(1)
 
 

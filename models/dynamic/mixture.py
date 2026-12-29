@@ -1,8 +1,9 @@
 """The PrEP mixture, shared by the fit (pipeline/dynamic_fit.py) and the projection (pipeline/projection.py).
 
-Population PrEP is a mixture over men with and without AHS: P = P0 (1 - A (1 - r)), with P0 PrEP use among men
-without AHS, A the AHS prevalence and r the unit's access-adjusted AHS-PrEP prevalence ratio. The model's PrEP row
-is P0 / ceiling. The PrEP -> AHS feedback b acts on population PrEP P, outside J.
+Population PrEP is a mixture over men with and without AHS: P = (1 - A) P0 + A P1, with P0 PrEP use among men
+without AHS, A the AHS prevalence, r the unit's access-adjusted AHS-PrEP prevalence ratio and P1 = min(r P0, 1) PrEP
+use among men with AHS. Drawn ratios can exceed 1, so P1 is capped at 1; below the cap P = P0 (1 - A (1 - r)).
+The model's PrEP row is P0 / ceiling. The PrEP -> AHS feedback b acts on population PrEP P, outside J.
 """
 from __future__ import annotations
 
@@ -11,9 +12,24 @@ import numpy as np
 from core.transforms import LOGIT_EPS, logit
 
 
-def prep_without_ahs(prep: np.ndarray, ahs: np.ndarray, ratio: float) -> np.ndarray:
-    """P0, PrEP use among men without AHS, from population PrEP P = P0 (1 - A (1 - r))."""
-    return np.clip(np.asarray(prep, dtype=float) / (1 - np.asarray(ahs, dtype=float) * (1 - ratio)), 0.0, 0.999)
+def prep_with_ahs(p0: np.ndarray, ratio) -> np.ndarray:
+    """P1, PrEP use among men with AHS: r P0, capped at 1."""
+    return np.minimum(np.asarray(ratio, dtype=float) * np.asarray(p0, dtype=float), 1.0)
+
+
+def population_prep(p0: np.ndarray, ahs: np.ndarray, ratio) -> np.ndarray:
+    """Population PrEP P = (1 - A) P0 + A min(r P0, 1)."""
+    a = np.asarray(ahs, dtype=float)
+    return (1 - a) * np.asarray(p0, dtype=float) + a * prep_with_ahs(p0, ratio)
+
+
+def prep_without_ahs(prep: np.ndarray, ahs: np.ndarray, ratio, clip: bool = True) -> np.ndarray:
+    """P0, PrEP use among men without AHS, inverting P = (1 - A) P0 + A min(r P0, 1): P0 = P / (1 - A (1 - r))
+    below the cap, (P - A) / (1 - A) where r P0 would exceed 1. ``clip``: bound to [0, 0.999] as in the fit."""
+    p, a, r = np.asarray(prep, dtype=float), np.asarray(ahs, dtype=float), np.asarray(ratio, dtype=float)
+    p0 = p / (1 - a * (1 - r))
+    p0 = np.where(r * p0 > 1, (p - a) / np.maximum(1 - a, 1e-12), p0)
+    return np.clip(p0, 0.0, 0.999) if clip else p0
 
 
 def prep_logit(prep: np.ndarray) -> np.ndarray:

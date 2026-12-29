@@ -8,7 +8,7 @@ The model (``project``): the fit is the mixture model (pipeline/dynamic_fit.py),
     X[AHS, t] += b x (logit P[t-1] - mean logit of observed P)         (PrEP -> AHS feedback, as in the fit)
     interventions then hold the intervened measures on their targets  (the feedback cannot undo them)
 
-with population PrEP P = ceiling x P0-share x (1 - AHS x (1 - r)) (``population_prep``). The baseline is the same
+with population PrEP P = (1 - AHS) P0 + AHS min(r P0, 1), P0 = ceiling x P0-share (``population_prep``). The baseline is the same
 run without interventions.
 
 Monte Carlo (``ProjectionRunner``): each sample pairs one dynamic-model draw (transition matrix, drift, observed
@@ -34,6 +34,7 @@ from models.epi.input_adapter import epi_inputs_from_dynamic
 from models.epi.params import EpiOutput
 from models.epi.prediction.predictor import EpiPredictor
 from models.scenarios.intervention import build_measure_interventions, intervention_window, ramp
+from models.dynamic import mixture
 from models.dynamic.mixture import feedback_input, prep_pathway_shift, prep_without_ahs, step_input
 
 AHS, PREP, HIVTEST, RISK = "stigma_ahs", "prep_used", "hivtest12", "risk_behavior"
@@ -63,7 +64,7 @@ def population_prep(d: DrawInputs, y: np.ndarray, t: int) -> float:
     """Population PrEP in year t from the model's measures y (probabilities); observed in observed periods."""
     if t < d.x_observed.shape[1]:
         return d.prep_observed[t]
-    return d.ceiling * y[d.prep] * (1 - y[d.ahs] * (1 - d.ratios[t]))
+    return float(mixture.population_prep(d.ceiling * y[d.prep], y[d.ahs], d.ratios[t]))
 
 
 def project(d: DrawInputs, interventions=(), baseline: np.ndarray | None = None) -> np.ndarray:

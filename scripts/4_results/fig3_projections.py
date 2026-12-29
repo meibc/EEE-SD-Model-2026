@@ -5,8 +5,9 @@ Fig. 2   Anticipated healthcare stigma (AHS), the primary states combined (state
          population, the weights of the HIV incidence model): observed 2017-18 to 2023-24 (wording-adjusted, as in the
          model; median and 95% interval across respondent-bootstrap draws), then 2024-2036 without intervention
          for each PrEP -> AHS feedback value (-0.15 affirming care, 0 the reference, +0.075 the best fit to the
-         wording-adjusted trends; median and 95% interval across draws), and AHS halved from its 2024 level (the
-         same path for every feedback value: the intervention holds AHS on its target). Also observed AHS as
+         wording-adjusted trends; median and 95% interval across draws), and AHS halved from its 2024 level, drawn
+         for no feedback (the target is capped at each setting's own baseline: the halved paths differ in 2026, before
+         the intervention starts, and by less than 0.2 points from 2028 on). Also observed AHS as
          measured (not adjusted for the 2022 item change; its projection is in the sensitivity analyses).
 Fig. 3   HIV infections averted 2025-2036, summed over the primary states within each draw, by feedback value,
          for halving AHS, stigma-resilient services (half the PrEP gap for men with AHS closed, AHS unchanged)
@@ -157,7 +158,7 @@ def ahs_figure(ahs: pd.DataFrame, obs: pd.DataFrame, measured: pd.DataFrame | No
                color=style.OBSERVED, ha="right", va="top")
     a.text(2021, 0.6, "Observed", fontsize=style.FONT, color=style.MUTED, ha="center")
     a.text(2025.2, 0.6, "Projected", fontsize=style.FONT, color=style.MUTED, ha="left")
-    halved = ahs.loc[("0", "ahs_halved")]
+    halved = ahs.loc[("0", "ahs_halved")]          # no-feedback path; the other settings differ by <0.2 points from 2028
     x = [START_YEAR] + list(halved.index)
     a.plot(x, [observed] + list(halved["median"]), color=style.MUTED, lw=1.3, ls="--")
     a.text(2028.4, halved["median"].iloc[-1] + 0.35, "Halved", fontsize=style.FONT, color=style.MUTED,
