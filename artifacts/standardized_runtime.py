@@ -168,8 +168,11 @@ class StandardizedDynamicLoader(_BaseStandardizedLoader):
         """The fit's fixed PrEP -> AHS feedback b (config/specifications.py)."""
         return float(self._data["sem_mixture_prep_to_ahs"])
 
-    def mixture_prep_ceiling(self, unit_id: str) -> float:
-        """The unit's PrEP ceiling (P0 = ceiling x logistic(state))."""
+    def mixture_prep_ceiling(self, unit_id: str, sample_idx: int | None = None) -> float:
+        """The unit's PrEP ceiling (P0 = ceiling x logistic(state)): the draw's own ceiling when the bundle has
+        sem_mixture_prep_ceiling_samples and a draw is given, otherwise the single (median) ceiling."""
+        if sample_idx is not None and "sem_mixture_prep_ceiling_samples" in self._data:
+            return float(self._data["sem_mixture_prep_ceiling_samples"][self._sample_idx(sample_idx), self._idx(unit_id)])
         return float(self._data["sem_mixture_prep_ceiling"][self._idx(unit_id)])
 
     def ahs_prep_apr(self, sample_idx: int, unit_id: str) -> float:
@@ -206,4 +209,5 @@ class StandardizedEpiLoader(_BaseStandardizedLoader):
         d = self._data
         return EpiParams(beta=float(d["cdc_beta"][s, i]), alpha=float(d["cdc_alpha"][s, i]),
                          kdx=float(d["cdc_kdx"][s, i]), U0=float(d["cdc_U0"][s, i]),
-                         risk0=float(d["cdc_risk0"][i]), post_multiplier=float(d["cdc_post_multiplier"][s, i]))
+                         risk0=float(d["cdc_risk0"][i]), post_multiplier=float(d["cdc_post_multiplier"][s, i]),
+                         prep_effectiveness=float(d["cdc_kappa_prep"][i]))

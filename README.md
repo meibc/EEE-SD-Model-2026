@@ -25,9 +25,10 @@ stigma-resilient services (halving the gap in PrEP use between men with and with
 | HIV incidence model | the "epi model": `models/epi/`, `pipeline/epi_fit.py` |
 | Transition matrix J, drift c | `J`, `drift` (or `u`) |
 | Regularization center and scale | `prior_mean`, `prior_tau` (`config/dynamic_*.csv`); drift: `drift_prior_mean`, `drift_prior_tau`, with the scale (1 - persistence target) x 0.70 (`config/specifications.py`) |
-| Feedback (-0.075), No feedback (0), Feedback (+0.15) | specifications `primary_fb_neg075`, `primary_fb_0`, `primary_fb_pos15` |
-| Sensitivity: feedback +0.30; unadjusted AHS | `primary_fb_pos30`; `unadjusted_fb_pos45` |
-| Sensitivity: all-cycle prevalence ratio; persistence ±0.10; no geographic shrinkage; drift scale 0.35 and 1.4; drift for AHS and condomless sex only | `evidence_all_years`; `persistence_low`, `persistence_high`; `no_hierarchy`; `drift_tight`, `drift_loose`; `drift_selective` (each also `*_fb_neg075`) |
+| Feedback (-0.15), No feedback (0), Feedback (+0.075) | specifications `primary_fb_neg15`, `primary_fb_0`, `primary_fb_pos075` |
+| Sensitivity: feedback +0.15; unadjusted AHS (its best-fitting feedback +0.375 with the all-cycle prevalence ratio; and with no feedback, otherwise as the reference) | `primary_fb_pos15`; `unadjusted_fb_pos375`, `unadjusted_fb_0` |
+| Sensitivity: all-cycle prevalence ratio; prevalence ratio attenuated 25% and 50% toward the null; no geographic shrinkage; drift scale 0.35 and 1.4 | `evidence_all_years`; `ratio_attenuated_25`, `ratio_attenuated_50`; `no_hierarchy`; `drift_tight`, `drift_loose` |
+| Sensitivity: wider prior on alpha; full PrEP protection (effectiveness 1 instead of 0.75) (HIV incidence model) | `results/02_inputs/epi_fit_alpha_wide`, `epi_fit_full_protection`; bundles and scenarios `alpha_wide`, `prep_full_protection` |
 | Halving AHS; holding AHS at its 2024 level; stigma-resilient services | scenarios `halve_ahs`; `ahs_no_worsening`; `resilient_services` |
 | Anticipated healthcare stigma; general social stigma; family stigma | `stigma_ahs`; `stigma_gss`; `stigma_family` |
 | Disclosure to provider; healthcare provider visit | `out_gid`; `seehcp` |
@@ -93,7 +94,7 @@ All commands run from the repository root.
 |---|---|
 | `data` | Clean AMIS; build CDC stocks; state raking weights and the 500-replicate respondent bootstrap (wording-adjusted and unadjusted AHS); state precision screen; national weights |
 | `evidence` | AHS-PrEP prevalence ratios; the 2022 AHS wording change; PrEP ceilings; AHS among PrEP non-users; associations of the three stigma measures with PrEP use; respondent-level and state-change evidence for the pathways (the state-change regressions run in the `model` stage, after the model-input file) |
-| `model` | Model-input files; HIV incidence model calibration; 19 prevention-system model fits (4 feedback values, 15 sensitivity fits); feedback profile; research bundles; 22 scenario runs |
+| `model` | Model-input files; HIV incidence model calibration (primary, wider alpha prior, full PrEP protection); 11 prevention-system model fits (4 feedback values, 7 sensitivity fits); feedback profile; research bundles; 16 scenario runs |
 | `results` | Paper figures and tables (`results/paper/`) |
 | `demographic` | Weighted trajectories by race and ethnicity and by age group |
 

@@ -5,7 +5,7 @@ Reads the outputs of the other results scripts and the demographic stage, so run
 Sections: (1) observed trajectories by state and demographic group; (2) the AHS-PrEP association, the
 PrEP -> AHS feedback profile and projected AHS; (3) effects of reducing AHS, pooled, by state and in
 the sensitivity analyses; then Methods counts and supplement diagnostics. Results are given for each main
-feedback value (-0.075, 0 the reference, +0.15). Each line names its source file.
+feedback value (-0.15, 0 the reference, +0.075). Each line names its source file.
 Intervals are 95% unless marked IQR.
 
 Output: results/paper/paper_numbers.md
@@ -17,6 +17,7 @@ from pathlib import Path
 import sys
 
 import arviz as az
+import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -29,9 +30,9 @@ from reporting.style import MEASURE_LABELS  # noqa: E402
 PAPER, DATA = sources.PAPER, sources.SOURCE_DATA
 IN = sources.RESULTS / "02_inputs"
 GROUPS = {"black_nh": "Black, non-Hispanic", "hispanic_latino": "Hispanic/Latino", "white_nh": "White, non-Hispanic",
-          "age_under_24": "age ≤24", "age_25_34": "age 25–34", "age_35_plus": "age ≥35"}
-FEEDBACK = {"neg075": "feedback −0.075 (affirming care)", "0": "no feedback (reference)",
-            "pos15": "feedback +0.15 (best fit)"}
+          "age_under_24": "age 18–24", "age_25_34": "age 25–34", "age_35_plus": "age ≥35"}
+FEEDBACK = {"neg15": "feedback −0.15 (affirming care)", "0": "no feedback (reference)",
+            "pos075": "feedback +0.075 (best fit)"}
 VALUES = sources.FEEDBACK_VALUES
 lines: list[str] = []
 
@@ -132,6 +133,18 @@ def relationship() -> None:
         out(f"- PrEP → AHS feedback best fitting the observed trends ({label}; {r.draws:.0f} draws): "
             f"{ci(r.best_b_median, r.best_b_low, r.best_b_high, lambda v: f'{v:+.2f}' if round(v, 2) == round(v, 3) else f'{v:+.3f}')}; "
             f"{100 * r.share_b_le_0:.0f}% of draws at or below 0. [results/05_sensitivity/feedback_profile/best_b.csv]")
+    # Scoring check: the same saved unit losses, summed over a subset of the geographic levels (no refit).
+    prof = pd.read_csv(sources.FEEDBACK_PROFILE / "profile_adjusted.csv")
+    level = np.where(prof.unit.eq("USA"), "nation", np.where(prof.unit.str.startswith("div_"), "division", "state"))
+    parts = []
+    for label, keep in (("nation, divisions and states (as fitted)", {"nation", "division", "state"}),
+                        ("states only", {"state"}), ("nation and divisions only", {"nation", "division"})):
+        loss = prof[np.isin(level, list(keep))].groupby(["draw", "b"]).loss.sum().reset_index()
+        best = loss.loc[loss.groupby("draw").loss.idxmin(), "b"]
+        parts.append(f"{label} {ci(best.median(), best.quantile(0.025), best.quantile(0.975), lambda v: f'{v:+.3f}')}, "
+                     f"{100 * (best <= 0).mean():.0f}% at or below 0")
+    out("- Feedback profile by the geographic levels scored (wording-adjusted AHS; saved unit losses re-summed, "
+        "no refit): " + "; ".join(parts) + ". [results/05_sensitivity/feedback_profile/profile_adjusted.csv]")
     t = pd.read_csv(DATA / "fig3_ahs_trajectories.csv", dtype={"feedback": str}).set_index(["feedback", "arm", "year"])
     for f, label in FEEDBACK.items():
         b0, b1 = t.loc[(f, "no_intervention", 2026)], t.loc[(f, "no_intervention", 2036)]
@@ -143,11 +156,11 @@ def relationship() -> None:
     pa = pd.read_csv(DATA / "projected_ahs_by_state.csv")
     out(f"- Projected 2036 AHS without intervention, median state (observed 2024: {pct(pa.observed_2024.median())}): "
         + "; ".join(f"{label} {pct(pa[f'{f}_2036'].median())}" for f, label in FEEDBACK.items()) + ".")
-    top = pa[pa.pos15_share_above_30 >= 0.3].sort_values("pos15_2036", ascending=False)
+    top = pa[pa.pos075_share_above_30 >= 0.3].sort_values("pos075_2036", ascending=False)
     listed = ", ".join(
-        f"{r['state']} {pct(r['observed_2024'])} → {pct(r['pos15_2036'])} "
-        f"({100 * r['pos15_share_above_30']:.0f}% of draws; no feedback {pct(r['0_2036'])})" for _, r in top.iterrows())
-    out("- States with ≥30% of draws above 30% AHS in 2036 (feedback +0.15): " + (listed or "none")
+        f"{r['state']} {pct(r['observed_2024'])} → {pct(r['pos075_2036'])} "
+        f"({100 * r['pos075_share_above_30']:.0f}% of draws; no feedback {pct(r['0_2036'])})" for _, r in top.iterrows())
+    out("- States with ≥30% of draws above 30% AHS in 2036 (feedback +0.075): " + (listed or "none")
         + ". [source_data/projected_ahs_by_state.csv]")
     ob = pd.read_csv(DATA / "figS_nonusers_observed.csv").set_index("survey_year")
     cycles = "; ".join(f"{y} ratio {r.ratio:.2f} (95% {r.ratio_low:.2f} to {r.ratio_high:.2f}), "

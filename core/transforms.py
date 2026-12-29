@@ -5,7 +5,7 @@ projection. ``PROB_EPS`` is only a numerical bound that keeps stored and modifie
 the open interval (0, 1).
 """
 import numpy as np
-from scipy.special import expit
+from scipy.special import expit, logit as _logit
 
 LOGIT_EPS = 1e-2
 PROB_EPS = 1e-6
@@ -13,8 +13,7 @@ PROB_EPS = 1e-6
 
 def logit(p, eps):
     """Return logit(p) after clipping p to [eps, 1 - eps]."""
-    p = np.clip(np.asarray(p, dtype=float), eps, 1 - eps)
-    return np.log(p / (1 - p))
+    return _logit(np.clip(np.asarray(p, dtype=float), eps, 1 - eps))
 
 
 def inverse_logit(x):

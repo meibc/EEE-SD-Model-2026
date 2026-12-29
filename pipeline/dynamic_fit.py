@@ -40,7 +40,7 @@ from config.dynamic import DynamicConfig
 from config.fit import EVIDENCE_SEED
 from config.optimization import OptimConfig
 from config.shrinkage import ShrinkageConfig
-from config.specifications import DRIFT_EQUILIBRIUM_SCALE, PERSISTENCE_CAP, SELECTIVE_DRIFT_TAU, SPECIFICATIONS
+from config.specifications import DRIFT_EQUILIBRIUM_SCALE, SPECIFICATIONS
 from data.state_inputs import StateInputs
 from models.dynamic.estimation.hierarchy import FitSettings, UnitFit, fit_hierarchy
 from models.dynamic.mixture import feedback_input, prep_without_ahs
@@ -49,6 +49,7 @@ INPUTS_DIR = Path(__file__).resolve().parents[1] / "results/02_inputs"
 EVIDENCE_PATH = INPUTS_DIR / "ahs_prep_evidence.csv"                       # scripts/2_evidence/01
 EVIDENCE_ALL_YEARS_PATH = INPUTS_DIR / "ahs_prep_evidence_all_years.csv"   # scripts/2_evidence/01
 PREP_CEILING_PATH = INPUTS_DIR / "prep_ceiling.csv"                        # scripts/2_evidence/03
+PREP_CEILING_DRAWS_PATH = INPUTS_DIR / "prep_ceiling_draws.csv"            # scripts/2_evidence/03, by bootstrap draw
 LOSS_COMPONENTS = ("LX", "LJ", "L_prior_J", "L_prior_c", "L_stab")
 
 
@@ -58,11 +59,13 @@ LOSS_COMPONENTS = ("LX", "LJ", "L_prior_J", "L_prior_c", "L_stab")
 
 @dataclass
 class Specification:
-    """One model specification: its fit settings, the PrEP -> AHS feedback b and the AHS-PrEP evidence file."""
+    """One model specification: its fit settings, the PrEP -> AHS feedback b, the AHS-PrEP evidence file and the
+    share by which the log prevalence ratio is moved toward the null (0 in all but the bias analysis)."""
     name: str
     fit: FitSettings
     feedback: float
     evidence_path: Path
+    ratio_attenuation: float = 0.0
 
 
 def model_structure(config: DynamicConfig, v_names: list[str]) -> tuple[np.ndarray, np.ndarray]:
@@ -98,19 +101,8 @@ def specification(name: str, config: DynamicConfig, v_names: list[str], change: 
     if change.get("shrinkage_off"):
         shrink.wJ = 0.0
         shrink.wJ_state = 0.0
-    if "persistence_shift" in change:
-        idx = np.diag_indices(len(v_names))
-        targeted = np.isfinite(prior_mean[idx])
-        shifted = np.minimum(prior_mean[idx] + change["persistence_shift"], PERSISTENCE_CAP)
-        prior_mean[idx] = np.where(targeted, shifted, prior_mean[idx])
 
     prep = v_names.index("prep_used")
-    if change.get("drift_selective"):
-        # Earlier specification: drift only for the measures in SELECTIVE_DRIFT_TAU (and PrEP's growth rate)
-        for k, v in enumerate(v_names):
-            if k != prep:
-                drift_enabled[k] = v in SELECTIVE_DRIFT_TAU
-                drift_tau[k] = SELECTIVE_DRIFT_TAU.get(v, np.nan)
     # PrEP growth rate: not regularized (no scale)
     drift_tau[prep] = np.nan
     # Drift scale from the equilibrium it allows: tau_c = (1 - persistence target) x drift_scale
@@ -131,7 +123,8 @@ def specification(name: str, config: DynamicConfig, v_names: list[str], change: 
     fit = FitSettings(opt=opt, shrink=shrink, sign=sign, prior_mean=prior_mean, prior_tau=prior_tau,
                       drift_enabled=drift_enabled, drift_mean=drift_mean, drift_tau=drift_tau, fixed=fixed)
     return Specification(name=name, fit=fit, feedback=float(change["feedback"]),
-                         evidence_path=EVIDENCE_ALL_YEARS_PATH if change.get("evidence") == "all_years" else EVIDENCE_PATH)
+                         evidence_path=EVIDENCE_ALL_YEARS_PATH if change.get("evidence") == "all_years" else EVIDENCE_PATH,
+                         ratio_attenuation=float(change.get("ratio_attenuation", 0.0)))
 
 
 def prevalence_ratios(units, draw_indices: np.ndarray, evidence_path: Path = EVIDENCE_PATH) -> np.ndarray:
@@ -142,21 +135,25 @@ def prevalence_ratios(units, draw_indices: np.ndarray, evidence_path: Path = EVI
     N(log pooled ratio, posterior SE) (seeded by the source draw index, so draws are paired
     across specifications).
     """
-    evidence = pd.read_csv(evidence_path).set_index("state")
-    rows = [evidence.loc[str(u.id)] if str(u.id) in evidence.index else evidence.loc["POOLED"] for u in units]
-    log_apr = np.array([float(r["log_apr_pooled"]) for r in rows])
-    sd = np.array([float(r["se_pooled"]) for r in rows])
+    evidence = pd.read_csv(evidence_path).set_index("state")[["log_apr_pooled", "se_pooled"]].astype(float)
+    ids = pd.Index([str(u.id) for u in units])
+    table = evidence.reindex(ids)
+    table.loc[~ids.isin(evidence.index)] = evidence.loc["POOLED"].to_numpy()   # divisions, nation, states without an estimate
+    log_apr, sd = table["log_apr_pooled"].to_numpy(), table["se_pooled"].to_numpy()
     z = np.array([np.random.default_rng([EVIDENCE_SEED, int(d)]).standard_normal(len(units)) for d in draw_indices])
     return np.exp(log_apr + sd * z)
 
 
-def prep_ceilings(unit_ids: list[str]) -> np.ndarray:
-    """Each unit's PrEP ceiling (states shrunk toward the pooled value; scripts/2_evidence/03)."""
-    table = pd.read_csv(PREP_CEILING_PATH).set_index("unit_id")["ceiling"]
-    missing = sorted(set(unit_ids) - set(table.index))
-    if missing:
-        raise ValueError(f"No PrEP ceiling for units {missing} ({PREP_CEILING_PATH})")
-    return table.loc[unit_ids].to_numpy(dtype=float)
+def prep_ceilings(unit_ids: list[str], source_draw_ids: np.ndarray) -> np.ndarray:
+    """Each unit's PrEP ceiling in each input draw (draw x unit): the ceiling estimated in the same bootstrap
+    replicate as the draw's inputs, states shrunk toward the random-effects mean (scripts/2_evidence/03)."""
+    table = pd.read_csv(PREP_CEILING_DRAWS_PATH).pivot(index="draw", columns="unit_id", values="ceiling")
+    missing_units = sorted(set(unit_ids) - set(table.columns))
+    missing_draws = sorted(set(int(d) for d in source_draw_ids) - set(table.index))
+    if missing_units or missing_draws:
+        raise ValueError(f"No PrEP ceiling draws for units {missing_units} or bootstrap draws {missing_draws[:5]} "
+                         f"({PREP_CEILING_DRAWS_PATH})")
+    return table.loc[np.asarray(source_draw_ids, dtype=int), unit_ids].to_numpy(dtype=float)
 
 
 # =============================================================================
@@ -184,8 +181,9 @@ class DynamicFitRunner:
 
         self.spec = specification(name, self.config, self.v_names, change)
         self.M, _ = model_structure(self.config, self.v_names)
-        self.aprs = prevalence_ratios(self.units, self.draw_indices, self.spec.evidence_path)
-        self.ceilings = prep_ceilings(self.unit_ids)
+        # Bias analysis (ratio_attenuated_*): log r moved toward the null by the specification's share
+        self.aprs = prevalence_ratios(self.units, self.draw_indices, self.spec.evidence_path) ** (1.0 - self.spec.ratio_attenuation)
+        self.ceilings = prep_ceilings(self.unit_ids, self.source_draw_ids)     # draw x unit
         self.fits: list[list[UnitFit]] = []
         self.diagnostics: list[dict] = []
 
@@ -212,7 +210,7 @@ class DynamicFitRunner:
         out = []
         for k in range(len(self.units)):
             Y = self.draws[d, k].copy()
-            Y[self.prep] = np.clip(prep_without_ahs(Y[self.prep], Y[self.ahs], self.aprs[d, k]) / self.ceilings[k],
+            Y[self.prep] = np.clip(prep_without_ahs(Y[self.prep], Y[self.ahs], self.aprs[d, k]) / self.ceilings[d, k],
                                    0.0, 0.999)
             out.append(Y)
         return out
@@ -281,7 +279,8 @@ class DynamicFitRunner:
             ahs_prep_apr=self.aprs,                                                     # draw x unit
             ahs_prep_evidence_path=np.asarray(str(self.spec.evidence_path)),
             mixture_prep_to_ahs=np.array(self.spec.feedback),                          # b
-            mixture_prep_ceiling=self.ceilings,                                         # by unit
+            mixture_prep_ceiling=np.median(self.ceilings, axis=0),                     # by unit (median over draws)
+            mixture_prep_ceiling_samples=self.ceilings,                                 # draw x unit
         )
         pd.DataFrame(self.diagnostics).to_csv(output_path.with_suffix(".loss_components.csv"), index=False)
 

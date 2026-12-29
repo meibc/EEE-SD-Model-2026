@@ -69,8 +69,8 @@ class DynamicConfig:
         allowed = np.zeros((m, m), dtype=bool)
         mean = np.full((m, m), np.nan, dtype=float)
         tau = np.full((m, m), np.nan, dtype=float)
-        pairs = list(zip(df["source"].astype(str), df["target"].astype(str)))
-        duplicated = sorted({pair for pair in pairs if pairs.count(pair) > 1})
+        dup = df.loc[df.duplicated(["source", "target"], keep=False), ["source", "target"]].astype(str)
+        duplicated = sorted(set(zip(dup["source"], dup["target"])))
         if duplicated:
             raise ValueError(f"Duplicate pathways in {self.structural_prior_path.name}: {duplicated}")
         for row in df.to_dict(orient="records"):

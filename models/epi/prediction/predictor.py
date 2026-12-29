@@ -20,9 +20,9 @@ class EpiPredictor:
         T = len(inputs.years)
 
         # Incidence (as calibrated, pipeline/epi_fit.py):
-        # Inc_t = beta_s * no_vs_{s,t} * (1 - prep_t) * (risk_t / risk0_s) ** alpha
+        # Inc_t = beta_s * no_vs_{s,t} * (1 - e * prep_t) * (risk_t / risk0_s) ** alpha, e = PrEP effectiveness
         prep_on_count = inputs.prep_on * inputs.N_elig
-        prep_off_prop = np.clip(1.0 - inputs.prep_on, 1e-6, 1.0)
+        prep_off_prop = np.clip(1.0 - float(p.prep_effectiveness) * inputs.prep_on, 1e-6, 1.0)
 
         rb = np.clip(np.asarray(inputs.risk_behavior, dtype=float), 1e-6, None)
         rb_ratio = np.clip(rb / max(float(p.risk0), RISK_BASELINE_FLOOR), *RISK_RATIO_BOUNDS)

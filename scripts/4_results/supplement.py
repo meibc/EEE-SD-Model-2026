@@ -109,7 +109,7 @@ def specification_table() -> pd.DataFrame:
          "PrEP users plus willing non-users among men without AHS, 2022-2024; states shrunk toward the pooled "
          "value (scripts/2_evidence/03)"),
         ("PrEP mixture", "PrEP -> AHS feedback b", ", ".join(f"{b:+.3g}" for b in feedback),
-         "Held, acting on population PrEP outside J; main set -0.075, 0, +0.15 (scripts/3_model/06)"),
+         "Held, acting on population PrEP outside J; main set -0.15, 0, +0.075 (scripts/3_model/06)"),
     ]
     opt, shrink = OptimConfig(), ShrinkageConfig()
     rows += [
@@ -136,7 +136,7 @@ PATHWAY_POS = {"stigma_gss": (0.0, 1.0), "stigma_family": (0.0, -1.0), "stigma_a
                "prep_used": (6.1, 0.9), "risk_behavior": (6.1, -1.3)}
 PATHWAY_NAME = {"stigma_gss": "General social\nstigma", "stigma_family": "Family stigma",
                 "stigma_ahs": "Anticipated\nhealthcare stigma", "out_gid": "Disclosure to\nprovider",
-                "seehcp": "Healthcare\nprovider visit", "hivtest12": "HIV testing", "prep_used": "PrEP use",
+                "seehcp": "Healthcare\nprovider visit", "hivtest12": "HIV testing\nfrequency", "prep_used": "PrEP use",
                 "risk_behavior": "Condomless sex,\npartner HIV+/unknown"}
 PATHWAY_SIGN = {"1": style.BLUE, "-1": "#D55E00", "both": "#8c8c8c"}
 PATHWAY_TIER = {"strong": dict(ls="-", lw=2.0), "moderate": dict(ls=(0, (5, 2)), lw=1.3),
@@ -233,11 +233,14 @@ def dynamic_fit() -> pd.DataFrame:
     v_names, units, years = z["sem_v_names"].astype(str).tolist(), z["geo_ids"].astype(str).tolist(), z["sem_obs_years"]
     ahs, prep = v_names.index("stigma_ahs"), v_names.index("prep_used")
     J, drift, anchor = z["sem_J_samples"], z["sem_drift_samples"], z["sem_anchor_logits"]   # draws x units (x ...)
-    ratio, ceiling, b = z["sem_ahs_prep_apr"], z["sem_mixture_prep_ceiling"], float(z["sem_mixture_prep_to_ahs"])
+    ratio, b = z["sem_ahs_prep_apr"], float(z["sem_mixture_prep_to_ahs"])
+    # each draw's own ceiling (draws x units); bundles without draws repeat the single ceiling
+    ceiling = (np.asarray(z["sem_mixture_prep_ceiling_samples"], dtype=float) if "sem_mixture_prep_ceiling_samples" in z
+               else np.broadcast_to(z["sem_mixture_prep_ceiling"], ratio.shape))
     obs = np.asarray(z["sem_obs_samples"], dtype=float)                                       # draws x units x m x T
     model = obs.copy()
     model[:, :, prep] = np.clip(prep_without_ahs(obs[:, :, prep], obs[:, :, ahs], ratio[..., None])
-                                / ceiling[None, :, None], 0.0, 0.999)
+                                / ceiling[..., None], 0.0, 0.999)
     X = logit(np.clip(model, LOGIT_EPS, 1 - LOGIT_EPS), LOGIT_EPS) - anchor[..., None]
     offset = np.zeros_like(X)
     for d in range(X.shape[0]):
@@ -252,7 +255,7 @@ def dynamic_fit() -> pd.DataFrame:
     col[..., prep] = 0.0
     fitted_logit += col[..., None] * shift[:, :, None, :-1]
     fitted = inverse_logit(fitted_logit)
-    fitted[:, :, prep] = ceiling[None, :, None] * fitted[:, :, prep] * (1 - fitted[:, :, ahs] * (1 - ratio[..., None]))
+    fitted[:, :, prep] = ceiling[..., None] * fitted[:, :, prep] * (1 - fitted[:, :, ahs] * (1 - ratio[..., None]))
     obs = np.clip(obs, LOGIT_EPS, 1 - LOGIT_EPS)
     rows = []
     for state in primary_states():
@@ -268,10 +271,16 @@ def dynamic_fit() -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+# Fig. S5 panel titles: one line each; the share of observed values consistent with the fit is printed in the
+# panel (defined in the caption) and MAE is reported in Table S6.
+SHORT = {"stigma_ahs": "Anticipated healthcare stigma", "risk_behavior": "HIV-related risk behavior",
+         "seehcp": "Healthcare provider visit", "hivtest12": "HIV testing frequency"}
+
+
 def dynamic_fit_figure(fit: pd.DataFrame) -> plt.Figure:
     style.apply()
     measures = list(dict.fromkeys(fit["measure"]))
-    fig, axes = plt.subplots(2, 4, figsize=(style.WIDTH, 5.6))
+    fig, axes = plt.subplots(2, 4, figsize=(style.WIDTH, 4.6))
     colors = {2020: style.ORANGE, 2022: style.ACCENT, 2024: style.BLUE}
     for ax, measure in zip(axes.flat, measures):
         d = fit[fit["measure"].eq(measure)]
@@ -284,10 +293,9 @@ def dynamic_fit_figure(fit: pd.DataFrame) -> plt.Figure:
         lo = 100 * min(d["observed"].min(), d["fitted_low"].min())
         hi = 100 * max(d["observed"].max(), d["fitted_high"].max())
         ax.plot([lo, hi], [lo, hi], color=style.MUTED, lw=0.8, ls="--", zorder=0)
-        mae = 100 * np.mean(np.abs(d["observed"] - d["fitted_median"]))
-        sd = 100 * d["observed_sd"].median()
-        ax.set_title(f"{textwrap.fill(LABELS[measure], 26)}\nMAE {mae:.1f} pp (sampling SD {sd:.1f})\n"
-                     f"{100 * d['covered'].mean():.0f}% consistent with the fit", loc="left", fontsize=style.FONT)
+        ax.set_title(SHORT.get(measure, LABELS[measure]), loc="left", fontsize=style.FONT)
+        ax.text(0.04, 0.96, f"{100 * d['covered'].mean():.0f}%", transform=ax.transAxes, ha="left", va="top",
+                fontsize=style.FONT, color=style.INK)
         ax.tick_params(labelsize=style.FONT)
     fig.supxlabel("Observed (%)", fontsize=style.FONT)
     fig.supylabel("One-step-ahead fitted (%)", fontsize=style.FONT)
@@ -309,8 +317,8 @@ def epi_calibration() -> tuple[pd.DataFrame, pd.DataFrame]:
 def epi_figure(d: pd.DataFrame, summary: pd.DataFrame) -> plt.Figure:
     style.apply()
     colors = {"2017-2019": style.ORANGE, "2021-2022": style.ACCENT, "2023-2024": style.BLUE}
-    titles = {"diagnoses": "HIV diagnoses", "incidence": "Estimated HIV incidence"}
-    fig, axes = plt.subplots(1, 2, figsize=(style.WIDTH, 4.0))
+    titles = {"incidence": "Estimated HIV incidence", "diagnoses": "HIV diagnoses"}
+    fig, axes = plt.subplots(1, 2, figsize=(style.WIDTH, 3.4))
     for ax, outcome in zip(axes, titles):
         e = d[d["outcome"].eq(outcome)]
         for period, color in colors.items():
@@ -324,12 +332,10 @@ def epi_figure(d: pd.DataFrame, summary: pd.DataFrame) -> plt.Figure:
         ax.plot([lo, hi], [lo, hi], color=style.MUTED, lw=0.8, ls="--", zorder=0)
         ax.set_xscale("log")
         ax.set_yscale("log")
-        s = summary[summary["outcome"].eq(outcome)]
-        note = "\n".join(f"{r.period.replace('-', '–')}: {100 * r.coverage_90:.0f}% of states in the 90% interval"
-                         for r in s.itertuples())
-        ax.set_title(f"{titles[outcome]}\n{note}", loc="left", fontsize=style.FONT)
+        ax.set_title(titles[outcome], loc="left", fontsize=style.FONT)   # coverage is in the calibration table
         ax.set_xlabel("Observed (CDC), period mean per year")
-        ax.legend(fontsize=style.FONT)
+    handles, labels = axes[1].get_legend_handles_labels()                # diagnoses panel has all three periods
+    fig.legend(handles, labels, loc="lower center", ncol=3, fontsize=style.FONT, bbox_to_anchor=(0.5, -0.06))
     axes[0].set_ylabel("Model posterior (median, 90% interval)")
     fig.tight_layout()
     return fig

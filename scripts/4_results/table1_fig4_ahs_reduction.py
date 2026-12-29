@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Results, section 3: projected effects of reducing anticipated healthcare stigma (AHS) (Table 1, Fig. 4).
 
-Every result is given for the three PrEP -> AHS feedback values (reporting/sources.py FEEDBACK): -0.075
-(affirming care), 0 (the reference) and +0.15 (best fit to the wording-adjusted trends).
+Every result is given for the three PrEP -> AHS feedback values (reporting/sources.py FEEDBACK): -0.15
+(affirming care), 0 (the reference) and +0.075 (best fit to the wording-adjusted trends).
 
 Table 1  Pooled over the primary states: infections averted 2025-2036 (number and percent of baseline) and the
          change in 2036 incidence, median and 95% interval, for halving AHS from its 2024 level, holding AHS at
@@ -158,7 +158,7 @@ def state_effects_figure(table: pd.DataFrame) -> plt.Figure:
     """Fig. 4: HIV infections averted per 100,000 MSM per year from halving anticipated healthcare stigma against
     the reduction in it by 2036 (percentage points), by state, one panel per feedback value; shaded by baseline HIV
     infections per 100,000 MSM per year (one shading scale for all panels). Each panel has its own axis ranges
-    (shared axes crowd the -0.075 panel into a corner); magnitudes across feedback values are compared in Fig. 3.
+    (shared axes crowd the -0.15 panel into a corner); magnitudes across feedback values are compared in Fig. 3.
     Every state labelled."""
     style.apply()
     q = {p: table.loc[p].unstack("measure")["median"] for p in FEEDBACK}
@@ -275,10 +275,10 @@ def breakdown_figure(table: pd.DataFrame) -> plt.Figure:
     y = np.arange(len(order))
     fig, axes = plt.subplots(1, 4, figsize=(style.WIDTH, 6.0), sharey=True,
                              gridspec_kw={"width_ratios": [1.5, 0.9, 1.2, 0.9], "wspace": 0.22})
-    panels = [("rate", "a  HIV infections\naverted per\n100,000 MSM\nper year", True),
-              ("burden", "b  Baseline HIV\ninfections per\n100,000 MSM\nper year", False),
-              ("gap", "c  Anticipated\nhealthcare stigma\npoints removed\nby halving", True),
-              ("prep_per_point", "d  PrEP gain per\nanticipated\nhealthcare stigma\npoint removed", False)]
+    panels = [("rate", "a  Infections averted\nper 100,000 MSM\nper year", True),
+              ("burden", "b  Baseline\ninfections per\n100,000 MSM/year", False),
+              ("gap", "c  Stigma points\nremoved by halving", True),
+              ("prep_per_point", "d  PrEP gain per\nstigma point\nremoved", False)]
     for ax, (col, title, both) in zip(axes, panels):
         runs = zip(FEEDBACK, offsets(len(FEEDBACK))) if both else ((REFERENCE, 0.0),)
         for feedback, dy in runs:
@@ -287,7 +287,7 @@ def breakdown_figure(table: pd.DataFrame) -> plt.Figure:
             ax.hlines(y + dy, d["p25"], d["p75"], color=color, lw=2.2, alpha=0.5)
             ax.scatter(d["median"], y + dy, marker=style.MARKERS[feedback], s=16, color=color, edgecolor="white",
                        lw=0.5, zorder=3)
-        ax.set_title(title, loc="left", fontsize=style.FONT, fontweight="bold" if col == "rate" else "normal")
+        ax.set_title(title, loc="left", fontsize=style.FONT)        # same weight in every panel
         ax.set_xlim(0, None)
         ax.grid(axis="y", visible=False)
         ax.tick_params(labelsize=style.FONT)

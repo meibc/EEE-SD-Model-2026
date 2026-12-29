@@ -94,7 +94,7 @@ def figure() -> plt.Figure:
     arrow(ax, (r, 42.5), (l, 42.5), rad=-0.35, color=style.BLUE, lw=1.2)
     ax.text(x + w / 2 + 3, 54.6, "lower PrEP use among men with\nanticipated healthcare stigma (r)", ha="center",
             va="bottom", fontsize=style.FONT, linespacing=1.15)
-    ax.text(x + w / 2 + 0.5, 37.2, "feedback (b) from PrEP to\nanticipated healthcare stigma:\n−0.075, 0, +0.15",
+    ax.text(x + w / 2 + 0.5, 37.2, "feedback (b) from PrEP to\nanticipated healthcare stigma:\n−0.15, 0, +0.075",
             ha="center", va="top", fontsize=style.FONT, linespacing=1.15)
     other = (x + 4, 18.0, w - 8, 8.6)
     box(ax, *other, "Disclosure, provider visits,\nHIV testing, condomless sex", MEASURE)

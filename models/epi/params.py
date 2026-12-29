@@ -21,6 +21,7 @@ class EpiParams:
     alpha            risk-behaviour elasticity, shared by all states
     risk0            baseline risk behaviour, the state's first fit year (fixed, not a draw)
     post_multiplier  diagnosis multiplier from POST_YEAR (supplement m_g)
+    prep_effectiveness  average effectiveness of reported PrEP use, fixed (bundle key cdc_kappa_prep)
     """
 
     beta: float
@@ -29,6 +30,7 @@ class EpiParams:
     alpha: float
     risk0: float = 1.0
     post_multiplier: float = 1.0
+    prep_effectiveness: float = 1.0
 
 
 @dataclass

@@ -2,10 +2,10 @@
 """Profile the PrEP -> AHS feedback b: refit the primary model with b held at each value on a grid and record each
 draw's loss summed over all units (nation, divisions, states). Each draw's best b is the grid value with the lowest
 summed loss. Run for the wording-adjusted AHS inputs (the primary) and the unadjusted ones (with the prevalence
-ratio from all AMIS cycles, as in unadjusted_fb_pos45).
+ratio from all AMIS cycles, as in unadjusted_fb_pos375).
 
-This chose the feedback values (config/specifications.py): with adjusted AHS the median best b is +0.15 and its
-95% range is -0.075 to +0.30; with unadjusted AHS the median is +0.45. Profiled on the first --n-draws input draws
+This chose the feedback values (config/specifications.py): with adjusted AHS the median best b is +0.075 and its
+95% range is -0.15 to +0.15; with unadjusted AHS the median is +0.375. Profiled on the first --n-draws input draws
 (default 60).
 
 Outputs (results/05_sensitivity/feedback_profile/):

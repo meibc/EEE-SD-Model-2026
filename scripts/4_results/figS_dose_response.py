@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from config.interventions import DOSE_LEVELS  # noqa: E402
 from reporting import sources, style  # noqa: E402
-from reporting.summaries import END_YEAR, interval, primary_states  # noqa: E402
+from reporting.summaries import averted_by_draw, interval  # noqa: E402
 
 DOSE = sources.RESULTS / "04_scenarios/dose_response"
 RUNS = {k: DOSE / p.name for k, p in sources.FEEDBACK.items()}
@@ -44,13 +44,10 @@ STRATEGIES = {"ahs": ("-", "o", "Reduce anticipated healthcare stigma"),
 def averted_draws() -> pd.DataFrame:
     """Infections averted 2025-2036 (primary states summed within draw) by feedback, strategy, size and draw;
     size 0 is added as zero."""
-    states, rows = primary_states(), []
+    rows = []
     for feedback, path in RUNS.items():
-        e = pd.read_csv(path / "scenario_endpoint_epi_draws.csv.gz")
-        e = e[e["unit_id"].isin(states) & e["variable"].eq("incidence_cumulative") & e["year"].eq(END_YEAR)
-              & e["scenario"].str.startswith("dose_")]
-        t = e.groupby(["scenario", "draw"])[["baseline", "scenario_value"]].sum()
-        a = (t["baseline"] - t["scenario_value"]).rename("averted").reset_index()
+        a = averted_by_draw(path).rename("averted").reset_index()
+        a = a[a["scenario"].str.startswith("dose_")]
         parts = a["scenario"].str.extract(r"dose_(\w+)_(\d+)")
         rows.append(a.assign(feedback=feedback, strategy=parts[0], size=parts[1].astype(int)).drop(columns="scenario"))
     d = pd.concat(rows, ignore_index=True)
@@ -60,11 +57,7 @@ def averted_draws() -> pd.DataFrame:
             .assign(size=0, averted=0.0))
     held = []
     for feedback, path in sources.FEEDBACK.items():
-        e = pd.read_csv(path / "scenario_endpoint_epi_draws.csv.gz")
-        e = e[e["unit_id"].isin(states) & e["variable"].eq("incidence_cumulative") & e["year"].eq(END_YEAR)
-              & e["scenario"].eq("ahs_no_worsening")]
-        t = e.groupby("draw")[["baseline", "scenario_value"]].sum()
-        held.append((t["baseline"] - t["scenario_value"]).rename("averted").reset_index()
+        held.append(averted_by_draw(path, ["ahs_no_worsening"]).droplevel("scenario").rename("averted").reset_index()
                     .assign(feedback=feedback, strategy="ahs", size=0))
     return pd.concat([zero, *held, d], ignore_index=True)
 
@@ -114,13 +107,14 @@ def figure(s: pd.DataFrame, eq: pd.DataFrame) -> plt.Figure:
             ax.plot([e, e], [0, goal], color=style.MUTED, lw=0.8, ls=":")
             ax.annotate(f"services ≈ {e:.0f}%", xy=(e, goal), xytext=(4, -12), textcoords="offset points",
                         color=style.MUTED, fontsize=style.FONT)
-        ax.set_title(style.LABELS[feedback])
+        ax.set_title(style.LABELS[feedback], loc="left")
         ax.set_xlim(0, 102)
         ax.set_ylim(0, ymax)
         ax.set_xticks([0, 25, 50, 75, 100])
         ax.set_xlabel("Intervention size (%)")
     axes[0].set_ylabel("HIV infections averted, 2025–2036 (thousands)")
-    axes[0].legend(loc="upper left")
+    handles, labels = axes[0].get_legend_handles_labels()       # shared legend below, clear of the panels
+    fig.legend(handles, labels, loc="lower center", ncol=2, fontsize=style.FONT, bbox_to_anchor=(0.5, -0.1))
     fig.tight_layout()
     return fig
 

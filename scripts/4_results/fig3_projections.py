@@ -4,7 +4,7 @@
 Fig. 2   Anticipated healthcare stigma (AHS), the primary states combined (state values weighted by MSM
          population, the weights of the HIV incidence model): observed 2017-18 to 2023-24 (wording-adjusted, as in the
          model; median and 95% interval across respondent-bootstrap draws), then 2024-2036 without intervention
-         for each PrEP -> AHS feedback value (-0.075 affirming care, 0 the reference, +0.15 the best fit to the
+         for each PrEP -> AHS feedback value (-0.15 affirming care, 0 the reference, +0.075 the best fit to the
          wording-adjusted trends; median and 95% interval across draws), and AHS halved from its 2024 level (the
          same path for every feedback value: the intervention holds AHS on its target). Also observed AHS as
          measured (not adjusted for the 2022 item change; its projection is in the sensitivity analyses).
@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import sys
+import textwrap
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -33,7 +34,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from reporting import sources, style  # noqa: E402
 from data.state_inputs import StateInputs  # noqa: E402
-from reporting.summaries import END_YEAR, interval, primary_states  # noqa: E402
+from reporting.summaries import END_YEAR, averted_by_draw, interval, primary_states  # noqa: E402
 
 MAIN, SUPPLEMENT, DATA = sources.MAIN, sources.SUPPLEMENT, sources.SOURCE_DATA
 START_YEAR = 2024
@@ -112,15 +113,8 @@ def incidence_trajectories(runs: dict[str, Path]) -> pd.DataFrame:
 def averted_draws(runs: dict[str, Path]) -> pd.Series:
     """Infections averted 2025-2036 summed over the primary states within each draw, by feedback value, scenario
     and draw (draws are paired across scenarios: the same seed and parameter draws)."""
-    states = primary_states()
-    out = {}
-    for feedback, path in runs.items():
-        e = pd.read_csv(path / "scenario_endpoint_epi_draws.csv.gz")
-        e = e[e["unit_id"].isin(states) & e["variable"].eq("incidence_cumulative") & e["scenario"].isin(SCENARIOS)
-              & e["year"].eq(END_YEAR)]
-        t = e.groupby(["scenario", "draw"])[["baseline", "scenario_value"]].sum()
-        out[feedback] = t["baseline"] - t["scenario_value"]
-    return pd.concat(out, names=["feedback"])
+    return pd.concat({feedback: averted_by_draw(path, SCENARIOS) for feedback, path in runs.items()},
+                     names=["feedback"])
 
 
 def averted(draws: pd.Series) -> pd.DataFrame:
@@ -203,14 +197,16 @@ def averted_figure(averted_: pd.DataFrame) -> plt.Figure:
         b.plot(xs + dx, d["median"], marker=marker, color=ink, mfc="white" if marker == "D" else ink, ms=5,
                mew=1.2, ls="none", zorder=4)
         ends[label] = d["median"].iloc[-1]
+    span = xs.max() - xs.min()               # x limits follow the feedback values, so they survive a change of values
+    pad = 0.15 * span
     gap = 0.16 * max(ends.values())          # direct labels at the right, pushed apart when close
     placed = []
     for label, y in sorted(ends.items(), key=lambda kv: kv[1]):
         y = max(y, placed[-1] + gap) if placed else y
         placed.append(y)
-        b.text(xs[-1] + 0.012, y, label, fontsize=style.FONT, va="center", ha="left", linespacing=1.1)
-    b.set_xlim(-0.095, 0.25)
-    b.spines["bottom"].set_bounds(-0.095, 0.165)
+        b.text(xs[-1] + 0.055 * span, y, label, fontsize=style.FONT, va="center", ha="left", linespacing=1.1)
+    b.set_xlim(xs.min() - pad, xs.max() + 0.45 * span)   # room at the right for the direct labels
+    b.spines["bottom"].set_bounds(xs.min() - pad, xs.max() + pad)
     b.set_xticks(xs)
     b.set_xticklabels([style.LABELS[f] for f in feedbacks], fontsize=style.FONT)
     b.set_xlabel(style.FEEDBACK_TITLE)
@@ -225,7 +221,7 @@ def incidence_figure(incidence: pd.DataFrame) -> plt.Figure:
     style.apply()
     order = list(incidence.index.get_level_values("feedback").unique())
     fig, axes = plt.subplots(1, len(SCENARIOS), figsize=(style.WIDTH, 2.8), sharey=True)
-    fig.subplots_adjust(left=0.1, right=0.98, top=0.88, bottom=0.3, wspace=0.12)
+    fig.subplots_adjust(left=0.1, right=0.98, top=0.82, bottom=0.3, wspace=0.12)
     lo, hi = min(incidence["low"].min(), 0), max(incidence["high"].max(), 0)
     for ax, (code, label) in zip(axes, SCENARIOS.items()):
         ax.axhline(0, color=style.MUTED, lw=0.8)
@@ -235,7 +231,7 @@ def incidence_figure(incidence: pd.DataFrame) -> plt.Figure:
             ax.fill_between(x, [0] + list(d["low"]), [0] + list(d["high"]), color=c, alpha=0.09, lw=0)
             ax.plot(x, [0] + list(d["median"]), color=c, lw=1.8, marker=style.MARKERS[feedback], ms=4,
                     markevery=[len(x) - 1])            # marker at 2036 only
-        ax.set_title(label, loc="left", fontsize=style.FONT)
+        ax.set_title(textwrap.fill(label, 30), loc="left", fontsize=style.FONT)   # long names wrap, never overlap
         ax.set_ylim(lo * 1.05, hi * 1.05 + 0.5)
         ax.set_xticks(range(START_YEAR, 2037, 4))
     axes[0].set_ylabel("Change in annual\nHIV incidence (%)")

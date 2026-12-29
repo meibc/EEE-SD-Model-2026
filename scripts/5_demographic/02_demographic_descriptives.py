@@ -4,7 +4,7 @@
 Descriptive companion to the state analysis; no group-specific dynamic models.
 
 - Trajectories: national age-PrEP weighted estimates for six marginal groups
-  (Black non-Hispanic, Hispanic/Latino, White non-Hispanic; ages <=24, 25-34,
+  (Black non-Hispanic, Hispanic/Latino, White non-Hispanic; ages 18-24, 25-34,
   >=35) over the observed AMIS waves, with 95% intervals from the 500
   respondent-bootstrap replicates (scripts/5_demographic/01_group_bootstrap.R). Estimates are the
   weighted proportions in each wave (no smoothing).
@@ -38,16 +38,18 @@ GROUPS = {
 }
 LABELS = {
     "black_nh": "Black, non-Hispanic", "hispanic_latino": "Hispanic/Latino", "white_nh": "White, non-Hispanic",
-    "age_under_24": "Age ≤24", "age_25_34": "Age 25–34", "age_35_plus": "Age ≥35",
+    "age_under_24": "Age 18–24", "age_25_34": "Age 25–34", "age_35_plus": "Age ≥35",
 }
 VARIABLES = {
-    "prep_used": "Past-year\nPrEP use",
+    "prep_used": "PrEP use",
     "stigma_ahs": "Anticipated\nhealthcare stigma",
     "stigma_gss": "General\nsocial stigma",
     "stigma_family": "Family\nstigma",
 }
 COLORS = [style.BLUE, style.VERMILLION, style.GREEN]      # the three groups in each row (Okabe-Ito)
 MARKERS = ["o", "s", "^"]
+YEARS = [2017, 2018, 2019, 2021, 2022, 2023, 2024]     # AMIS waves (no 2020); ticks at each, labels at some
+YEAR_LABELS = {2017: "’17", 2019: "’19", 2021: "’21", 2024: "’24"}
 
 
 def trajectories(draws: pd.DataFrame, points: pd.DataFrame) -> pd.DataFrame:
@@ -84,17 +86,20 @@ def plot(traj: pd.DataFrame, path: Path) -> None:
             ax = axes[r, c]
             if var == "stigma_ahs":                      # measured series: items reworded from AMIS 2022
                 ax.axvspan(2021.5, 2024.5, color="#f2f2f2", zorder=0, lw=0)
+                if r == 0:
+                    ax.text(2024.15, 0.97, "Revised wording", transform=ax.get_xaxis_transform(), ha="center", va="top",
+                            rotation=90, fontsize=style.FONT, color=style.MUTED)
             for pop, color, marker in zip(pops, COLORS, MARKERS):
                 d = traj[(traj.population_id == pop) & (traj.variable == var)].sort_values("Year")
-                ax.fill_between(d.Year, 100 * d.p025, 100 * d.p975, color=color, alpha=0.12, lw=0)
+                ax.fill_between(d.Year, 100 * d.p025, 100 * d.p975, color=color, alpha=0.09, lw=0)
                 ax.plot(d.Year, 100 * d.estimate, color=color, lw=1.4, marker=marker, ms=3.2, label=LABELS[pop])
             if r == 0:
                 ax.set_title(title, loc="left")
             if c == 0:
-                ax.set_ylabel(f"{row_label} (%)")
+                ax.set_ylabel("Weighted estimate (%)")
             ax.set_xlim(2016.5, 2024.5)
-            ax.set_xticks([2017, 2019, 2021, 2024])
-            ax.set_xticklabels(["’17", "’19", "’21", "’24"])
+            ax.set_xticks(YEARS)
+            ax.set_xticklabels([YEAR_LABELS.get(y, "") for y in YEARS])
             ax.grid(axis="x", visible=False)
         axes[r, -1].legend(loc="upper left", bbox_to_anchor=(1.02, 1.0), handlelength=1.6, borderaxespad=0)
     style.save(fig, path)

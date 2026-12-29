@@ -37,11 +37,34 @@ def epi_draws(scenario_dir: Path) -> pd.DataFrame:
     return pd.read_csv(Path(scenario_dir) / "scenario_endpoint_epi_draws.csv.gz")
 
 
+def _primary_rows(d: pd.DataFrame) -> pd.DataFrame:
+    """Rows for the primary states, checking that each appears exactly once per scenario, variable, year and draw
+    (a missing or duplicated state would otherwise change the pooled totals silently)."""
+    states = primary_states()
+    d = d[d["unit_id"].isin(states)]
+    keys = [k for k in ("scenario", "variable", "year", "draw") if k in d.columns]
+    counts = d.groupby(keys)["unit_id"].agg(["size", "nunique"])
+    if not ((counts["size"] == len(states)) & (counts["nunique"] == len(states))).all():
+        raise ValueError(f"Scenario endpoints do not cover the {len(states)} primary states exactly once per draw")
+    return d
+
+
+def averted_by_draw(scenario_dir: Path, scenarios=None, year: int = END_YEAR) -> pd.Series:
+    """Infections averted from 2025 through ``year``, summed over the primary states within each draw, indexed by
+    scenario and draw (draws are paired across scenarios of a run)."""
+    d = epi_draws(scenario_dir)
+    d = d[d["variable"].eq("incidence_cumulative") & d["year"].eq(year)]
+    if scenarios is not None:
+        d = d[d["scenario"].isin(list(scenarios))]
+    t = _primary_rows(d).groupby(["scenario", "draw"])[["baseline", "scenario_value"]].sum()
+    return t["baseline"] - t["scenario_value"]
+
+
 def pooled_effect(scenario_dir: Path, scenario: str, year: int = END_YEAR) -> dict[str, float]:
     """Effect summed over the primary states, per draw, then summarized: percentage change in incidence in
     ``year``, and infections averted from 2025 through ``year`` (number and percentage of baseline)."""
     d = epi_draws(scenario_dir)
-    d = d[d["scenario"].eq(scenario) & d["year"].eq(year) & d["unit_id"].isin(primary_states())]
+    d = _primary_rows(d[d["scenario"].eq(scenario) & d["year"].eq(year)])
     totals = d.groupby(["variable", "draw"])[["baseline", "scenario_value"]].sum()
     inc, cum = totals.loc["incidence"], totals.loc["incidence_cumulative"]
     out = {}

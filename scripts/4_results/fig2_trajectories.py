@@ -3,14 +3,16 @@
 
 Fig. 1   National trends in the eight modeled measures by AMIS cycle, 2017-2024 (national weights,
          scripts/1_data/07; survey-weighted 95% intervals; scripts/2_evidence/02), one panel per measure, grouped
-         as stigma, disclosure and care, and prevention and risk. All panels share one axis (0 to YMAX percent), so
+         as stigma, healthcare engagement, and prevention and risk. All panels share one axis (0 to YMAX percent), so
          levels and changes are comparable across measures. The AHS panel shows
          AHS as measured and adjusted for the 2022 item change (the model's input), with experienced healthcare
          stigma, whose items did not change; the shading marks the reworded cycles. The changes 2017 to 2024 are
          in paper_numbers (source_data/fig2_national.csv).
 Fig. S   Change 2017-18 to 2023-24 in the eight measures (AHS wording-adjusted, as in the model) by primary
          state: state x measure heatmap, cells colored when the 95% interval of the change across
-         respondent-bootstrap draws excludes zero and grey otherwise; bottom row the median across states.
+         respondent-bootstrap draws excludes zero and grey otherwise (legend entry under the colour bar); bottom row the
+         median across states. HIV testing is a normalized frequency (tests in 2 years, capped at 4, / 4), so its
+         change is in points of a 0-100 scale, not a prevalence.
 
 Outputs: results/paper/main/fig1_trajectories.{png,pdf}, results/paper/supplement/figS_state_changes.{png,pdf};
 in results/paper/source_data/, fig2_national.csv (the plotted national series), fig2_state_changes.csv (level in
@@ -36,14 +38,14 @@ MAIN, SUPP, DATA = sources.MAIN, sources.SUPPLEMENT, sources.SOURCE_DATA
 MEASURES = ["stigma_ahs", "stigma_gss", "stigma_family", "out_gid", "seehcp", "risk_behavior", "prep_used", "hivtest12"]
 SHORT_LABELS = {"stigma_ahs": "Anticipated\nhealthcare\nstigma", "stigma_gss": "General\nsocial\nstigma",
                 "stigma_family": "Family\nstigma", "out_gid": "Disclosure\nto provider", "seehcp": "Provider\nvisit",
-                "risk_behavior": "Condomless\nsex, partner\nHIV+/unknown", "prep_used": "Past-year\nPrEP use",
-                "hivtest12": "HIV\ntesting"}
+                "risk_behavior": "Condomless\nsex, partner\nHIV+/unknown", "prep_used": "PrEP use",
+                "hivtest12": "HIV testing\nfrequency"}
 PANEL_TITLES = {"stigma_ahs": "Anticipated\nhealthcare stigma", "stigma_gss": "General\nsocial stigma",
                 "stigma_family": "Family\nstigma", "out_gid": "Disclosure\nto provider",
                 "seehcp": "Provider visit\n(past year)",
                 "risk_behavior": "Condomless sex, partner\nHIV+ or status unknown",
-                "prep_used": "PrEP use\n(past year)", "hivtest12": "HIV testing\n(tests in 2 years / 4)"}
-GROUPS = [("Stigma", 0, 3), ("Disclosure and care", 3, 5), ("Prevention and risk", 5, 8)]
+                "prep_used": "PrEP use\n(current or past year)", "hivtest12": "HIV testing\n(tests in 2 years / 4)"}
+GROUPS = [("Stigma", 0, 3), ("Healthcare engagement", 3, 5), ("Prevention and risk", 5, 8)]
 YMAX = 90                                 # shared y-axis of every Fig. 1 panel (percent)
 YEARS = [2017, 2018, 2019, 2021, 2022, 2023, 2024]
 YEAR_LABELS = {2017: "’17", 2019: "’19", 2021: "’21", 2024: "’24"}
@@ -52,6 +54,7 @@ REGIONS = {"Northeast": ["CT", "MA", "NJ", "NY", "PA"], "Midwest": ["IL", "IN", 
            "South": ["AL", "FL", "GA", "KY", "LA", "MD", "NC", "SC", "TN", "TX", "VA"],
            "West": ["AZ", "CA", "CO", "OR", "UT", "WA"]}
 INCREASE, DECREASE, UNCLEAR = style.VERMILLION, style.BLUE, "#ececec"
+UNCLEAR_INK = "#444444"                   # numbers in grey cells: darker than style.MUTED for contrast
 CMAP = LinearSegmentedColormap.from_list("change", [DECREASE, "white", INCREASE])
 NORM = TwoSlopeNorm(0, -25, 25)
 
@@ -131,13 +134,13 @@ def heatmap(ax: plt.Axes, changes: pd.DataFrame, states: list[str]) -> None:
             r = d.loc[(s, m)]
             v, clear = r["change"], r["direction"] != "no clear change"
             ax.add_patch(plt.Rectangle((j, i), 1, 1, color=CMAP(NORM(v)) if clear else UNCLEAR, lw=0))
-            ink = "white" if clear and abs(v) > 14 else style.INK if clear else style.MUTED
-            ax.text(j + 0.5, i + 0.5, "0" if round(v) == 0 else f"{v:+.0f}", ha="center", va="center",
+            ink = "white" if clear and abs(v) > 14 else style.INK if clear else UNCLEAR_INK
+            ax.text(j + 0.5, i + 0.5, "0" if round(v) == 0 else f"{v:+.0f}".replace("-", "\u2212"), ha="center", va="center",
                     fontsize=style.FONT, fontweight="bold" if clear else "normal", color=ink)
     medians = changes.groupby("measure")["change"].median()
     for j, m in enumerate(MEASURES):
         v = medians[m]
-        ax.text(j + 0.5, n + 0.75, "0" if round(v) == 0 else f"{v:+.0f}", ha="center", va="center", fontsize=style.FONT,
+        ax.text(j + 0.5, n + 0.75, "0" if round(v) == 0 else f"{v:+.0f}".replace("-", "\u2212"), ha="center", va="center", fontsize=style.FONT,
                 fontweight="bold", color=style.INK)
     ax.plot([0, len(MEASURES)], [n + 0.2, n + 0.2], color=style.MUTED, lw=0.6)
     y = 0
@@ -159,7 +162,7 @@ def heatmap(ax: plt.Axes, changes: pd.DataFrame, states: list[str]) -> None:
     ax.set_yticklabels(order + [f"Median, all {changes['state'].nunique()}"], fontsize=style.FONT)
     ax.set_xticks([j + 0.5 for j in range(len(MEASURES))])
     ax.set_xticklabels([SHORT_LABELS[m] for m in MEASURES], fontsize=style.FONT)
-    ax.tick_params(length=0, pad=2)
+    ax.tick_params(length=0, pad=2, labelcolor=style.INK)
     ax.grid(False)
     for sp in ax.spines.values():
         sp.set_visible(False)
@@ -171,10 +174,13 @@ def supplement_figure(changes: pd.DataFrame) -> plt.Figure:
     fig, ax = plt.subplots(figsize=(style.WIDTH, 0.27 * len(states) + 2.2))
     heatmap(ax, changes, states)
     cb = fig.colorbar(plt.cm.ScalarMappable(norm=NORM, cmap=CMAP), ax=ax, fraction=0.03, pad=0.02,
-                      ticks=[-20, -10, 0, 10, 20])
+                      ticks=[-20, -10, 0, 10, 20], extend="max")   # arrow: colour capped at +25 (PrEP reaches +45)
     cb.set_label("Change, percentage points", fontsize=style.FONT)
     cb.outline.set_visible(False)
     cb.ax.tick_params(labelsize=style.FONT)
+    cb.ax.legend([plt.Rectangle((0, 0), 1, 1, color=UNCLEAR)], ["95% interval\nincludes 0"], loc="upper left",
+                 bbox_to_anchor=(-0.4, -0.04), frameon=False, fontsize=style.FONT, handlelength=1.2,
+                 handleheight=1.2, borderaxespad=0)
     return fig
 
 

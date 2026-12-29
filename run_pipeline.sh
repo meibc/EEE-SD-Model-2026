@@ -37,29 +37,39 @@ mkdir -p "$LOG"
 
 IN=results/02_inputs
 PRIMARY=results/03_fits/primary
-PRIMARY_SPECS="primary_fb_neg075 primary_fb_0 primary_fb_pos15 primary_fb_pos30"   # primary model, one fit per PrEP -> AHS feedback value (main set -0.075, 0, +0.15; supplement +0.30)
+PRIMARY_SPECS="primary_fb_neg15 primary_fb_0 primary_fb_pos075 primary_fb_pos15"   # primary model, one fit per PrEP -> AHS feedback value (main set -0.15, 0, +0.075; supplement +0.15)
 SENS=results/05_sensitivity/specifications
-SENS_SPECS="evidence_all_years persistence_low persistence_high no_hierarchy drift_tight drift_loose drift_selective"   # primary_fb_0 with one change
-SENS_NEG_SPECS="evidence_all_years_fb_neg075 persistence_low_fb_neg075 persistence_high_fb_neg075 no_hierarchy_fb_neg075 drift_tight_fb_neg075 drift_loose_fb_neg075 drift_selective_fb_neg075"   # the same changes at feedback -0.075 (strategy comparison only)
-DOSE_SPECS="primary_fb_neg075 primary_fb_0 primary_fb_pos15"                          # dose-response (config/interventions.py DOSE_SCENARIOS)
-UNADJ_SPEC=unadjusted_fb_pos45                                                        # supplement: no AHS wording adjustment
+SENS_SPECS="evidence_all_years no_hierarchy drift_tight drift_loose ratio_attenuated_25 ratio_attenuated_50"   # primary_fb_0 with one change
+EPI_ALPHA_WIDE=$IN/epi_fit_alpha_wide                                                 # sensitivity: HIV incidence model with a wider alpha prior
+EPI_FULL=$IN/epi_fit_full_protection                                                  # sensitivity: reported PrEP use fully protective (effectiveness 1)
+DOSE_SPECS="primary_fb_neg15 primary_fb_0 primary_fb_pos075"                           # dose-response (config/interventions.py DOSE_SCENARIOS)
+UNADJ_SPECS="unadjusted_fb_pos375 unadjusted_fb_0"                                     # supplement: no AHS wording adjustment (its best-fitting feedback; no feedback)
 UNADJ_INPUTS=$IN/state_inputs_ahs_unadjusted.npz
 
 has() { [[ " $STAGES " == *" $1 "* ]]; }
 step() { echo "[$(date +%H:%M:%S)] $1"; }
-# Run commands given as "logname|command" lines in parallel, at most MAX_JOBS at a time (default 3: each scenario
-# run holds its draws in memory, and 16 at once exhausted 16 GB); stop if any fails.
+# Parallel jobs: `job NAME COMMAND [ARGS...]` starts COMMAND in the background (log $LOG/NAME.log), at most MAX_JOBS
+# at a time (default 3: each scenario run holds its draws in memory, and 16 at once exhausted 16 GB); `wait_jobs`
+# waits for all of them and fails if any failed.
 MAX_JOBS=${MAX_JOBS:-3}
-run_parallel() {
-  local pids=() names=() status=0
-  while IFS='|' read -r name cmd; do
-    [ -z "$name" ] && continue
-    while [ "$(jobs -rp | wc -l)" -ge "$MAX_JOBS" ]; do sleep 5; done
-    bash -c "$cmd" > "$LOG/$name.log" 2>&1 & pids+=($!); names+=("$name")
+JOB_PIDS=()
+JOB_NAMES=()
+job() {
+  local name=$1
+  shift
+  while [ "$(jobs -rp | wc -l)" -ge "$MAX_JOBS" ]; do sleep 5; done
+  "$@" > "$LOG/$name.log" 2>&1 &
+  JOB_PIDS+=($!)
+  JOB_NAMES+=("$name")
+}
+wait_jobs() {
+  local i status=0
+  [ ${#JOB_PIDS[@]} -eq 0 ] && return 0
+  for i in "${!JOB_PIDS[@]}"; do
+    wait "${JOB_PIDS[$i]}" || { echo "  FAILED: ${JOB_NAMES[$i]} (see $LOG/${JOB_NAMES[$i]}.log)"; status=1; }
   done
-  for i in "${!pids[@]}"; do
-    wait "${pids[$i]}" || { echo "  FAILED: ${names[$i]} (see $LOG/${names[$i]}.log)"; status=1; }
-  done
+  JOB_PIDS=()
+  JOB_NAMES=()
   return $status
 }
 
@@ -106,17 +116,19 @@ if has model; then
   if [ "${EPI_FIT:-0}" = 1 ]; then
     step "model: HIV incidence model fit (about 5 minutes)"
     $PY scripts/3_model/02_fit_epi_model.py > "$LOG/model_02_epi_fit.log" 2>&1
+    $PY scripts/3_model/02_fit_epi_model.py --alpha-upper 1 --alpha-logit-sd 1 --output-dir $EPI_ALPHA_WIDE \
+      > "$LOG/model_02_epi_fit_alpha_wide.log" 2>&1
+    $PY scripts/3_model/02_fit_epi_model.py --prep-effectiveness 1 --output-dir $EPI_FULL > "$LOG/model_02_epi_fit_full_protection.log" 2>&1
   else
     step "model: HIV incidence model fit skipped (stored posterior reused; EPI_FIT=1 to refit)"
   fi
 
   step "model: dynamic-model fits, all specifications in parallel (about 2 hours)"
   FIT="$PY scripts/3_model/03_fit_dynamic_model.py --force ${FIT_DRAWS:+--n-draws $FIT_DRAWS}"
-  {
-    for s in $PRIMARY_SPECS; do echo "fit_$s|$FIT --specifications $s --output-dir $PRIMARY"; done
-    for s in $SENS_SPECS $SENS_NEG_SPECS; do echo "fit_$s|$FIT --specifications $s --output-dir $SENS"; done
-    echo "fit_$UNADJ_SPEC|$FIT --specifications $UNADJ_SPEC --output-dir $SENS --input-draws $UNADJ_INPUTS"
-  } | run_parallel
+  for s in $PRIMARY_SPECS; do job "fit_$s" $FIT --specifications "$s" --output-dir "$PRIMARY"; done
+  for s in $SENS_SPECS; do job "fit_$s" $FIT --specifications "$s" --output-dir "$SENS"; done
+  for s in $UNADJ_SPECS; do job "fit_$s" $FIT --specifications "$s" --output-dir "$SENS" --input-draws "$UNADJ_INPUTS"; done
+  wait_jobs
   $PY - <<'EOF2'
 import glob, numpy as np
 bad = {f: int((~np.load(f)["success_stack"]).sum()) for f in sorted(glob.glob("results/0[35]_*/**/fits/*.npz", recursive=True))}
@@ -132,31 +144,33 @@ EOF2
   for s in $PRIMARY_SPECS; do
     $BUNDLE --fit $PRIMARY/fits/$s.npz --output $PRIMARY/bundles/$s.npz >> "$LOG/model_04_bundle.log" 2>&1
   done
-  for s in $SENS_SPECS $SENS_NEG_SPECS; do
+  for s in $SENS_SPECS; do
     $BUNDLE --fit $SENS/fits/$s.npz --output $SENS/bundles/$s.npz >> "$LOG/model_04_bundle.log" 2>&1
   done
-  $BUNDLE --fit $SENS/fits/$UNADJ_SPEC.npz --input-draws $UNADJ_INPUTS --output $SENS/bundles/$UNADJ_SPEC.npz \
+  for s in $UNADJ_SPECS; do
+    $BUNDLE --fit $SENS/fits/$s.npz --input-draws $UNADJ_INPUTS --output $SENS/bundles/$s.npz >> "$LOG/model_04_bundle.log" 2>&1
+  done
+  # HIV incidence model sensitivity: the reference fit (no feedback) with the wider-alpha incidence posterior
+  $BUNDLE --fit $PRIMARY/fits/primary_fb_0.npz --base $EPI_ALPHA_WIDE/epi_bundle.npz --output $SENS/bundles/alpha_wide.npz \
+    >> "$LOG/model_04_bundle.log" 2>&1
+  $BUNDLE --fit $PRIMARY/fits/primary_fb_0.npz --base $EPI_FULL/epi_bundle.npz --output $SENS/bundles/prep_full_protection.npz \
     >> "$LOG/model_04_bundle.log" 2>&1
 
   step "model: scenario runs in parallel"
   # Report years, samples, seed and timing (full strength in 2028) come from config/projection.py.
   RUN="$PY scripts/3_model/05_run_scenarios.py --save-draw-level-endpoints ${SCENARIO_SAMPLES:+--n-samples $SCENARIO_SAMPLES}"
   SCEN="--scenario halve_ahs --scenario resilient_services --scenario ahs_no_worsening"
-  {
-    for s in $PRIMARY_SPECS; do
-      echo "scen_$s|$RUN $SCEN --standardized-input-path $PRIMARY/bundles/$s.npz --output-dir results/04_scenarios/primary/$s"
-    done
-    for s in $SENS_SPECS $UNADJ_SPEC; do
-      echo "scen_$s|$RUN $SCEN --standardized-input-path $SENS/bundles/$s.npz --output-dir $SENS/scenarios/$s"
-    done
-    for s in $SENS_NEG_SPECS; do
-      echo "scen_$s|$RUN --scenario halve_ahs --scenario resilient_services --standardized-input-path $SENS/bundles/$s.npz --output-dir $SENS/scenarios/$s"
-    done
-    DOSE=$($PY -c "from config.interventions import DOSE_SCENARIOS; print(' '.join('--scenario ' + s for s in DOSE_SCENARIOS))")
-    for s in $DOSE_SPECS; do
-      echo "dose_$s|$RUN $DOSE --standardized-input-path $PRIMARY/bundles/$s.npz --output-dir results/04_scenarios/dose_response/$s"
-    done
-  } | run_parallel
+  for s in $PRIMARY_SPECS; do
+    job "scen_$s" $RUN $SCEN --standardized-input-path "$PRIMARY/bundles/$s.npz" --output-dir "results/04_scenarios/primary/$s"
+  done
+  for s in $SENS_SPECS $UNADJ_SPECS alpha_wide prep_full_protection; do
+    job "scen_$s" $RUN $SCEN --standardized-input-path "$SENS/bundles/$s.npz" --output-dir "$SENS/scenarios/$s"
+  done
+  DOSE=$($PY -c "from config.interventions import DOSE_SCENARIOS; print(' '.join('--scenario ' + s for s in DOSE_SCENARIOS))")
+  for s in $DOSE_SPECS; do
+    job "dose_$s" $RUN $DOSE --standardized-input-path "$PRIMARY/bundles/$s.npz" --output-dir "results/04_scenarios/dose_response/$s"
+  done
+  wait_jobs
 fi
 
 if has results; then

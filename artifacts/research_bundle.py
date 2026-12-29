@@ -67,6 +67,8 @@ def build_research_bundle(base_path: Path, fit_path: Path, output_path: Path, in
     # The PrEP row of J, drift and anchors refers to P0 / ceiling (pipeline/dynamic_fit.py).
     arrays["sem_mixture_prep_to_ahs"] = np.asarray(fit["mixture_prep_to_ahs"], dtype=float)     # b
     arrays["sem_mixture_prep_ceiling"] = np.asarray(fit["mixture_prep_ceiling"], dtype=float)[fx]
+    if "mixture_prep_ceiling_samples" in fit:                                   # draw x state, the draw's own ceiling
+        arrays["sem_mixture_prep_ceiling_samples"] = np.asarray(fit["mixture_prep_ceiling_samples"], dtype=float)[:, fx]
     # Medians over draws ("J_last" is the dashboard's key name); the website file starts from these
     # (scripts/6_dashboard/build_website_npz.py).
     arrays["sem_fit_J_last"] = np.nanmedian(arrays["sem_J_samples"], axis=0)

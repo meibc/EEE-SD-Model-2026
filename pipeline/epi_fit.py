@@ -2,14 +2,14 @@
 
 For every state with AMIS and CDC data, fits
 
-    Inc_{s,t}   = beta_s * no_vs_{s,t} * (1 - PrEP_{s,t}) * (risk_{s,t} / risk0_s)^alpha
+    Inc_{s,t}   = beta_s * no_vs_{s,t} * (1 - e * PrEP_{s,t}) * (risk_{s,t} / risk0_s)^alpha
     U_{s,t+1}   = U_{s,t} + Inc_{s,t} - Dx_{s,t},     Dx_{s,t} = delta_{s,t} * U_{s,t}
     delta_{s,t} = 1 - exp(-kappa_s * test_{s,t} * m_{s,t}),  m = post_multiplier_s from 2021
 
-with beta and kappa hierarchical by Census division (beta's state deviations scaled by
-state population), one alpha in (0, ALPHA_UPPER) shared by all states, U0 = rho_s *
+with beta and kappa hierarchical by Census division, one alpha in (0, ALPHA_UPPER) shared by all states, U0 = rho_s *
 estimated prevalence in the first year (logit rho with a fixed between-state scale), and
-post_multiplier lognormal around a national mean. The likelihood is
+post_multiplier lognormal around a national mean; e is the average effectiveness of reported PrEP use
+(PREP_EFFECTIVENESS). The likelihood is
 CDC estimated incidence (negative binomial, annual, 2020 excluded) and MSM
 diagnoses (lognormal on period means).
 
@@ -64,31 +64,19 @@ STATE_ABBRS = [
     "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY",
 ]
 
-# 2020 Census resident population; scales how far each state's beta may move
-# from its division mean (larger states move more freely).
-STATE_POPS = {
-    "CA": 39538223, "TX": 29145505, "FL": 21538187, "NY": 20201249,
-    "PA": 13002700, "IL": 12812508, "OH": 11799448, "GA": 10711908,
-    "NC": 10439388, "MI": 10077331, "NJ": 9288994, "VA": 8631393,
-    "WA": 7614893, "AZ": 7151502, "MA": 7029917, "TN": 6910840,
-    "IN": 6785528, "MD": 6177224, "MO": 6154913, "WI": 5893718,
-    "CO": 5773714, "MN": 5706494, "SC": 5118425, "AL": 5024279,
-    "LA": 4657757, "KY": 4505836, "OR": 4237256, "OK": 3959353,
-    "CT": 3605944, "UT": 3271616, "IA": 3190369, "NV": 3104614,
-    "AR": 3011524, "MS": 2961279, "KS": 2937880, "NM": 2117522,
-    "NE": 1961504, "ID": 1839106, "WV": 1793716, "HI": 1455271,
-    "NH": 1377529, "ME": 1362359, "MT": 1084225, "RI": 1097379,
-    "DE": 989948, "SD": 886667, "ND": 779094, "AK": 733391,
-    "VT": 643077, "WY": 576851,
-}
-
-# Prior centres; the sampler also starts from them.
-LOG_BETA_CENTRE = -3.2
+# Prior centres; the sampler also starts from them. beta and the post-2020 multiplier are centred on
+# values solved from the fit data: 2017 incidence / exposure (state median 0.087, log -2.44) and the
+# ratio of diagnosis rates 2021-2024 to 2017-2019 given testing and rho = 0.18 (state median 1.00).
+LOG_BETA_CENTRE = -2.4
 ALPHA_UPPER = 0.30                       # alpha is bounded in (0, ALPHA_UPPER)
+ALPHA_LOGIT_SD = 0.35                    # prior SD of logit(alpha / ALPHA_UPPER)
+# Average effectiveness of reported (current or past-year) PrEP use against infection, an assumption from earlier
+# models among MSM (Paltiel et al. 2023: 0.75; Scott et al. 2026: 0.76); the sensitivity analysis uses 1.
+PREP_EFFECTIVENESS = 0.75
 ALPHA_CENTRE = 0.06
 KAPPA_CENTRE = 0.5
 RHO_CENTRE = 0.18
-POST_MULTIPLIER_CENTRE = 1.4
+POST_MULTIPLIER_CENTRE = 1.0
 # Fixed scales: free versions were not identifiable (rho with kappa and U0) or collapsed
 # toward zero (the diagnosis error) in pilot fits.
 RHO_LOGIT_SD = 0.15                      # between-state scale of logit rho
@@ -118,16 +106,19 @@ class HierarchicalEpiFitConfig:
     full_chains: int = 4
     full_cores: int = 4
     target_accept: float = 0.99
+    # Prior on alpha; the sensitivity analysis (epi_fit_alpha_wide) uses an upper bound of 1 and SD 1
+    alpha_upper: float = ALPHA_UPPER
+    alpha_logit_sd: float = ALPHA_LOGIT_SD
+    prep_effectiveness: float = PREP_EFFECTIVENESS   # sensitivity analysis (epi_fit_full_protection): 1
 
 
 @dataclass(frozen=True)
 class HierarchicalEpiInputs:
     """Fit inputs: state and year arrays (state x fit year unless noted) plus the observed targets.
 
-    exposure is not-virally-suppressed x (1 - PrEP); log_risk_ratio is log(risk / risk_baseline)
+    exposure is not-virally-suppressed x (1 - e x PrEP); log_risk_ratio is log(risk / risk_baseline)
     within RISK_RATIO_BOUNDS; p_test is HIV testing; inc_* index the annual incidence observations
-    (2020 excluded); period_idx gives the fit-year positions of each diagnosis period;
-    state_freedom is the multiplier on beta's state deviations (supplement f_g).
+    (2020 excluded); period_idx gives the fit-year positions of each diagnosis period.
     """
 
     geos: list[str]
@@ -144,8 +135,8 @@ class HierarchicalEpiInputs:
     risk_baseline: np.ndarray
     log_risk_ratio: np.ndarray
     exposure: np.ndarray
+    prep_effectiveness: float
     prevalence0: np.ndarray
-    state_freedom: np.ndarray
     bundle_cdc: np.ndarray              # state x BUNDLE_CDC_NAMES x fit year, for write_epi_bundle
 
 
@@ -213,7 +204,7 @@ def build_hierarchical_epi_inputs(config: HierarchicalEpiFitConfig) -> Hierarchi
     prep_on_prop, risk, p_test = (
         np.clip(align_to_years(amis_years, amis[:, j, :], model_years), 1e-6, 1 - 1e-6) for j in range(3)
     )
-    prep_off_prop = np.clip(1.0 - prep_on_prop, 1e-6, 1.0)
+    prep_off_prop = np.clip(1.0 - config.prep_effectiveness * prep_on_prop, 1e-6, 1.0)   # unprotected share
 
     dx_obs, hiv_prevalence, viral_suppression = (fit_cdc[:, i, :n_years] for i in range(3))
     no_vs = np.clip(hiv_prevalence - viral_suppression, 1e-6, None)
@@ -241,8 +232,6 @@ def build_hierarchical_epi_inputs(config: HierarchicalEpiFitConfig) -> Hierarchi
     raw_div = state_inputs.census_divisions[state_inputs.unit_index(geos)]
     unique_div = sorted(np.unique(raw_div).tolist())
     div_id = np.searchsorted(unique_div, raw_div)
-    pop = np.array([STATE_POPS[g] for g in geos], dtype=float)
-    state_freedom = 0.2 + 0.8 * np.sqrt(pop / pop.max())          # 1 for the largest state
 
     return HierarchicalEpiInputs(
         geos=geos,
@@ -259,8 +248,8 @@ def build_hierarchical_epi_inputs(config: HierarchicalEpiFitConfig) -> Hierarchi
         risk_baseline=risk_baseline,
         log_risk_ratio=log_risk_ratio,
         exposure=exposure,
+        prep_effectiveness=float(config.prep_effectiveness),
         prevalence0=prevalence0,
-        state_freedom=state_freedom,
         bundle_cdc=stock_array(stocks, geos, BUNDLE_CDC_NAMES, model_years),
     )
 
@@ -296,7 +285,7 @@ def fit_hierarchical_epi_model(config: HierarchicalEpiFitConfig) -> Path:
 
     init_vals = {
         "mu_beta_div": np.full(n_div, LOG_BETA_CENTRE),
-        "mu_alpha_logit": logit(ALPHA_CENTRE / ALPHA_UPPER, 1e-9),
+        "mu_alpha_logit": logit(ALPHA_CENTRE / config.alpha_upper, 1e-9),
         "sigma_beta": 0.5,
         "z_beta": np.zeros(G),
         "phi_inc": 23.0,
@@ -321,18 +310,18 @@ def fit_hierarchical_epi_model(config: HierarchicalEpiFitConfig) -> Path:
         mu_beta_div = pm.Normal("mu_beta_div", mu=LOG_BETA_CENTRE, sigma=1.0, dims="division")
         sigma_beta = pm.HalfNormal("sigma_beta", 0.5)
         z_beta = pm.Normal("z_beta", 0, 1, dims="state")
-        state_freedom = pt.as_tensor_variable(inputs.state_freedom)
         log_beta_inc = pm.Deterministic(
             "log_beta_inc",
-            mu_beta_div[inputs.div_id] + sigma_beta * state_freedom * z_beta,
+            mu_beta_div[inputs.div_id] + sigma_beta * z_beta,
             dims="state",
         )
         pm.Deterministic("beta_inc", pt.exp(log_beta_inc), dims="state")
 
         # One bounded risk-behavior elasticity shared by all states. State-specific
         # alpha variation was not identifiable in the all-state pilot.
-        mu_alpha_logit = pm.Normal("mu_alpha_logit", mu=logit(ALPHA_CENTRE / ALPHA_UPPER, 1e-9), sigma=0.35)
-        alpha_global = pm.Deterministic("alpha_global", ALPHA_UPPER * pm.math.sigmoid(mu_alpha_logit))
+        mu_alpha_logit = pm.Normal("mu_alpha_logit", mu=logit(ALPHA_CENTRE / config.alpha_upper, 1e-9),
+                                   sigma=config.alpha_logit_sd)
+        alpha_global = pm.Deterministic("alpha_global", config.alpha_upper * pm.math.sigmoid(mu_alpha_logit))
         alpha = pm.Deterministic("alpha", pt.ones(G) * alpha_global, dims="state")
 
         mu_log_kappa_div = pm.Normal("mu_log_kappa_div", mu=np.log(KAPPA_CENTRE), sigma=0.5, dims="division")
@@ -436,8 +425,7 @@ def write_epi_bundle(posterior, inputs: HierarchicalEpiInputs, output_path: Path
     Parameter draws are flattened chain by chain (draws x states). CDC stocks cover
     the fit window (cdc_raw_native; PrEP stocks carried forward past their last
     year) and are held at its last year through BUNDLE_END_YEAR (cdc_raw). risk0 is the risk baseline used in the fit;
-    cdc_kappa_prep is 1, kept for the dashboard's schema (PrEP prevents infection in proportion to coverage;
-    the projections do not read it).
+    cdc_kappa_prep is the PrEP effectiveness e used in the fit (the same for every state); the projections read it.
     """
     geos = inputs.geos
     if [str(s) for s in posterior["state"].values] != geos:
@@ -458,7 +446,7 @@ def write_epi_bundle(posterior, inputs: HierarchicalEpiInputs, output_path: Path
         "cdc_raw_names": np.array(BUNDLE_CDC_NAMES),
         "cdc_raw": np.concatenate([native, held], axis=2),
         "cdc_raw_native": native,
-        "cdc_kappa_prep": np.ones(len(geos)),
+        "cdc_kappa_prep": np.full(len(geos), inputs.prep_effectiveness),
         "cdc_risk0": inputs.risk_baseline,
     }
     for name, key in POSTERIOR_TO_BUNDLE.items():

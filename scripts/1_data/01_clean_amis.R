@@ -33,7 +33,7 @@
 # Eight model measures are constructed:
 #   anticipated healthcare stigma, general social stigma, family stigma,
 #   disclosure to a healthcare provider, having seen a healthcare provider
-#   in the past year, past-year PrEP use, HIV testing frequency (tests in the
+#   in the past year, current or past-year PrEP use, HIV testing frequency (tests in the
 #   past two years, capped at four, scaled to 0-1; 0 for never-testers
 #   and for a last test more than 24 months earlier), and HIV-related risk behavior.
 #

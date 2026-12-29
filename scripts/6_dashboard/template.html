@@ -171,7 +171,7 @@
       <dt>Healthcare stigma</dt><dd>Share of men who were afraid of, or avoided, healthcare because someone might learn they have sex with men (AMIS). Adjusted for the 2022 change in the question.</dd>
       <dt>PrEP</dt><dd>Pre-exposure prophylaxis: medicine that prevents HIV. Measured as use in the past year.</dd>
       <dt>PrEP gap</dt><dd>The difference between current PrEP use and the share of men who use it or are willing to.</dd>
-      <dt>Feedback</dt><dd>Whether growing PrEP use itself changes stigma: lowering it (PrEP becomes normal) or raising it (judgement of PrEP users). Fitted to the 2018–2024 trends, a modest raising effect fits best (+0.15, plausible range about −0.07 to +0.29); the dashboard shows that value, no effect, and a lowering effect for affirming care.</dd>
+      <dt>Feedback</dt><dd>Whether growing PrEP use itself changes stigma: lowering it (PrEP becomes normal) or raising it (judgement of PrEP users). Fitted to the 2018–2024 trends, a small raising effect fits best (+0.075, plausible range −0.15 to +0.15); the dashboard shows that value, no effect, and a lowering effect for affirming care.</dd>
       <dt>Model runs</dt><dd>The model is run many times with different plausible inputs; ranges show where 95% of runs fall.</dd>
     </dl>
   </details>
@@ -188,8 +188,8 @@ const $ = (id) => document.getElementById(id);
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const STATES = Object.keys(DATA.states).sort();
 const A = DATA.v_names.indexOf("stigma_ahs"), P = DATA.v_names.indexOf("prep_used");
-const FB = { "-0.075": "Lowers stigma (affirming care)", "0": "No effect (reference)",
-             "0.15": "Raises stigma (best fit to the trends)" };
+const FB = { "-0.15": "Lowers stigma (affirming care)", "0": "No effect (reference)",
+             "0.075": "Raises stigma (best fit to the trends)" };
 const STEP_YEAR = { 0: 2026, 1: 2028, 3: 2032 };
 const state = { scn: "reduce_ahs", steps: 1 };
 const HOW = {

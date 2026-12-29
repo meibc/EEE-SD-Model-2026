@@ -39,7 +39,7 @@
     const v = data.v_names, m = v.length, years = data.dyn_years, n = years.length;
     const A = v.indexOf("stigma_ahs"), P = v.indexOf("prep_used");
     const fit = draw.fits[fbKey], J = fit.J, u = fit.u, ref = fit.ref, b = fit.b, r = draw.r;
-    const C = state.ceiling;                           // P0 = C x logistic(state), the state's willingness ceiling
+    const C = draw.C ?? state.ceiling;                 // P0 = C x logistic(state), the draw's willingness ceiling
     const obs = draw.obs.map((row) => row.slice()), k = obs[0].length;
     const prepObs = obs[P].slice();
     const prepRef = prepObs.reduce((s, p) => s + logit(p, LOGIT_EPS), 0) / k;   // mean logit of observed PrEP
@@ -108,7 +108,7 @@
     const prep = align(data.dyn_years, traj[v.indexOf("prep_used")], years);
     const risk = align(data.dyn_years, traj[v.indexOf("risk_behavior")], years);
     const risk0 = Math.max(state.risk0, RISK_BASELINE_FLOOR);
-    const incidence = years.map((_, t) => p.beta * state.no_vs[t] * clip(1 - prep[t], 1e-6, 1) *
+    const incidence = years.map((_, t) => p.beta * state.no_vs[t] * clip(1 - (p.prep_eff ?? 1) * prep[t], 1e-6, 1) *
       Math.pow(clip(Math.max(risk[t], 1e-6) / risk0, RISK_RATIO_BOUNDS[0], RISK_RATIO_BOUNDS[1]), p.alpha));
     const delta = years.map((y, t) => 1 - Math.exp(-p.kdx * testing[t] * (1 + (y >= POST_YEAR ? 1 : 0) * (p.post - 1))));
     const und = new Array(T).fill(0), dx = new Array(T).fill(0);

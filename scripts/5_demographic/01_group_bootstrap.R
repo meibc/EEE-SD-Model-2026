@@ -97,7 +97,7 @@ point_estimates <- estimate_trajectories(amis)
 resample_within_strata <- function(data, indices) {
   sampled_rows <- map(
     indices,
-    ~ sample(.x, size = length(.x), replace = TRUE)
+    ~ .x[sample.int(length(.x), replace = TRUE)]   # not sample(.x): for a one-row stratum it draws from 1:.x
   ) %>%
     unlist(use.names = FALSE)
 

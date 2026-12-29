@@ -4,7 +4,7 @@ diffusion toward each state's willingness ceiling, AHS through the mixture) run 
 state and the primary states combined.
 
 Exports, for each primary state, a subset of paired draws (the first draws of the scenario runner's pairing,
-pipeline/projection.py, seed 123): from each of the three main fits (feedback -0.075, 0, +0.15) the transition
+pipeline/projection.py, seed 123): from each of the three main fits (feedback -0.15, 0, +0.075) the transition
 matrix, drift, anchors and the feedback b;
 the draw's observed 2018-2024 inputs and AHS-PrEP prevalence ratio; the state's PrEP ceiling; the paired HIV incidence model parameters; the
 CDC inputs; and the observed trends (median and 95% interval across all input draws). Aggregates and model
@@ -35,7 +35,7 @@ from reporting.summaries import primary_states  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 SPEC = sources.PRIMARY_FITS / "bundles"
-FITS = {"primary_fb_neg075": -0.075, "primary_fb_0": 0.0, "primary_fb_pos15": 0.15}   # the main feedback set
+FITS = {"primary_fb_neg15": -0.15, "primary_fb_0": 0.0, "primary_fb_pos075": 0.075}   # the main feedback set
 OUTPUT = sources.RESULTS / "dashboard/model_dashboard.html"
 LABELS = {"stigma_ahs": "Healthcare stigma (avoided or feared care)", "stigma_gss": "General social stigma",
           "stigma_family": "Family stigma", "out_gid": "Out to a healthcare provider", "seehcp": "Saw a provider (past year)",
@@ -88,8 +88,13 @@ def export(k: int) -> dict:
                 fits[f"{FITS[name]:g}"] = {"J": r6(np.asarray(p.J).ravel()), "u": r6(p.drift), "ref": r6(p.reference_logits),
                                            "b": float(loader.mixture_prep_to_ahs)}
             ep = epi.load_sample(int(e), s)
+            ceiling_d = {loader.mixture_prep_ceiling(s, int(d)) for loader in loaders.values()}
+            if len(ceiling_d) != 1:
+                raise ValueError(f"Fits disagree on the PrEP ceiling of {s} in draw {d}: {ceiling_d}")
             draws.append({"d": int(d), "e": int(e), "obs": r6(p0.observed), "r": round(float(ratio), 6), "fits": fits,
-                          "epi": {"beta": ep.beta, "alpha": ep.alpha, "kdx": ep.kdx, "U0": ep.U0, "post": ep.post_multiplier}})
+                          "C": round(ceiling_d.pop(), 6),
+                          "epi": {"beta": ep.beta, "alpha": ep.alpha, "kdx": ep.kdx, "U0": ep.U0, "post": ep.post_multiplier,
+                                  "prep_eff": ep.prep_effectiveness}})
         obs_all = 100 * np.asarray(raw["sem_obs_samples"][:, geo.index(s)], float)        # draw x measure x period
         q = np.quantile(obs_all, [0.025, 0.5, 0.975], axis=0)
         ceilings = {loader.mixture_prep_ceiling(s) for loader in loaders.values()}

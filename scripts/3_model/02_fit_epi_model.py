@@ -37,12 +37,20 @@ def main() -> None:
     parser.add_argument("--random-seed", type=int, default=defaults.random_seed)
     parser.add_argument("--quick-draws", type=int, default=defaults.quick_draws)
     parser.add_argument("--quick-tune", type=int, default=defaults.quick_tune)
+    parser.add_argument("--alpha-upper", type=float, default=defaults.alpha_upper,
+                        help="upper bound of alpha (sensitivity analysis: 1)")
+    parser.add_argument("--alpha-logit-sd", type=float, default=defaults.alpha_logit_sd,
+                        help="prior SD of logit(alpha / upper bound) (sensitivity analysis: 1)")
+    parser.add_argument("--prep-effectiveness", type=float, default=defaults.prep_effectiveness,
+                        help="average effectiveness of reported PrEP use (sensitivity analysis: 1)")
     parser.add_argument("--bundle-only", action="store_true")
     args = parser.parse_args()
 
     config = HierarchicalEpiFitConfig(
         output_dir=args.output_dir, run_mode=args.run_mode, random_seed=args.random_seed,
         quick_draws=args.quick_draws, quick_tune=args.quick_tune,
+        alpha_upper=args.alpha_upper, alpha_logit_sd=args.alpha_logit_sd,
+        prep_effectiveness=args.prep_effectiveness,
     )
     if args.bundle_only:
         import arviz as az

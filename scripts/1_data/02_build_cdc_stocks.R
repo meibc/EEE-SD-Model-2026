@@ -8,8 +8,8 @@
 #
 # PrEP stocks (MSM):
 #   PrEP           AIDSVu male PrEP users x 0.98 (MSM share of male users)
-#   PrEP Eligible  CDC-implied men with PrEP indications (persons prescribed / coverage), x 2 (denominator
-#                  scale); missing state-years are imputed (within-state mean of available years, or the
+#   PrEP Eligible  CDC-implied men with PrEP indications (persons prescribed / coverage), x eligible_scale
+#                  (1 in the primary analysis); missing state-years are imputed (within-state mean of available years, or the
 #                  cross-state mean eligible/MSM-population ratio when a state has none); 2023 is the
 #                  2017-2022 mean
 # Surveillance stocks (MSM): diagnoses and diagnosed prevalence sum the two MSM transmission categories.
@@ -50,7 +50,10 @@ output_path <- "results/00_cdc/cdc_stocks.csv"
 age_targets_path <- "results/00_cdc/national_prep_age_targets.csv"
 
 msm_share <- 0.98                  # share of male PrEP users who are MSM
-eligible_scale <- 2.0              # PrEP-eligible denominator scale
+# PrEP-eligible denominator scale: 1 (primary) uses CDC-implied men with indications as published, so PrEP targets
+# are CDC coverage among men with indications; ELIGIBLE_SCALE=2 (sensitivity analysis) doubles the denominator.
+eligible_scale <- as.numeric(Sys.getenv("ELIGIBLE_SCALE", "1"))
+stopifnot(is.finite(eligible_scale), eligible_scale > 0)
 last_surveillance_year <- 2024     # later AtlasPlus years are preliminary (12-month reporting delay)
 eligible_years <- 2017:2022
 prep_years <- c(eligible_years, 2023)

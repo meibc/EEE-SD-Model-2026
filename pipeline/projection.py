@@ -176,7 +176,7 @@ class ProjectionRunner:
         # This draw's own observed inputs (the bundle's sem_obs_samples), PrEP row as in the fit: P0 / ceiling.
         observed = np.array(params.observed, dtype=float)
         ratio = self.dynamic_loader.ahs_prep_apr(dynamic_idx, unit_id)
-        ceiling = self.dynamic_loader.mixture_prep_ceiling(unit_id)
+        ceiling = self.dynamic_loader.mixture_prep_ceiling(unit_id, dynamic_idx)   # the draw's own ceiling
         prep_observed = observed[prep].copy()
         observed[prep] = np.clip(prep_without_ahs(prep_observed, observed[ahs], ratio) / ceiling, 0.0, 0.999)
         # Same transform as the fit (probabilities clipped to [0.01, 0.99]), centred at the unit's anchor.

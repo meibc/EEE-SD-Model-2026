@@ -23,10 +23,15 @@
 #   cell_precision.csv        original estimate, Kish n_eff, bootstrap mean/sd per cell (scripts/1_data/05)
 #   division_fallback_audit.csv
 #                             state cells replaced by the matching division draw
+#   ceiling_components_draws.csv (wording-adjusted run only)
+#                             per replicate and state, the PrEP ceiling's ingredients from the same resample:
+#                             PrEP use and willingness among non-users, among men without AHS, AMIS 2022-2024
+#                             (draw 0 = the original sample); scripts/2_evidence/03 shrinks them into ceiling draws
 #
 # Run from the repository root: Rscript scripts/1_data/04_state_bootstrap.R [n_boot]
 
 suppressPackageStartupMessages({
+  library(haven)
   library(tidyverse)
   library(readxl)
 })
@@ -47,6 +52,8 @@ output_dir <- paste0("results/02_inputs/state_bootstrap", suffix)
 output_draws <- file.path(output_dir, "state_input_draws.csv.gz")
 output_cells <- file.path(output_dir, "cell_precision.csv")
 output_fallback_audit <- file.path(output_dir, "division_fallback_audit.csv")
+output_ceiling <- file.path(output_dir, "ceiling_components_draws.csv")
+write_ceiling <- ahs_wording == "adjusted"     # the ceiling does not use the AHS wording adjustment
 dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 wording_shift <- if (ahs_wording == "adjusted") {
   read_csv("results/01_weights/ahs_wording_shift.csv", show_col_types = FALSE)$shift_log_odds
@@ -89,7 +96,9 @@ amis <- state_design$variables %>%
     year = periods[year_group],
     new_wording = survey_year >= 2022,
     raked_weight,
-    across(all_of(model_vars))
+    across(all_of(model_vars)),
+    rowID,
+    survey_year
   ) %>%
   mutate(
     stratum = interaction(
@@ -116,6 +125,33 @@ states <- read_excel(workbook, sheet = "states") %>%
   )
 
 stopifnot(setequal(states$state_calc, unique(amis$state_calc)))
+
+# Willingness to use PrEP (AMIS 2022-2024; 1 willing, 0 not, other codes missing), matched by row ID as in
+# scripts/2_evidence/03. Carried with each respondent so the ceiling is resampled jointly with the measures.
+raw_files <- c(amis_22 = "sitq2022_analysis_fulldata_noid.dta", amis_23 = "sitq2023_analysis_final_noid.dta",
+               amis_24 = "sitq2024_analysis_final_NOID.dta")
+willing <- imap_dfr(raw_files, function(file, survey) {
+  path <- file.path("inputs/restricted/amis_raw", file)
+  column <- names(read_dta(path, n_max = 0))
+  d <- read_dta(path, col_select = all_of(column[tolower(column) == "willing_prep"]))
+  tibble(rowID = paste(survey, seq_len(nrow(d)), sep = "_"), willing = as.numeric(zap_labels(d[[1]])))
+}) %>% mutate(willing = if_else(willing %in% c(0, 1), willing, NA_real_))
+amis <- amis %>% left_join(willing, by = "rowID")
+
+# The ceiling's ingredients in one respondent dataset (scripts/2_evidence/03): among men without AHS in AMIS
+# 2022-2024, weighted PrEP use, weighted willingness among non-users, and the Kish effective n.
+ceiling_components <- function(data) {
+  data %>%
+    filter(survey_year >= 2022, stigma_ahs %in% 0, !is.na(prep_used)) %>%
+    group_by(state = state_calc) %>%
+    summarise(
+      users = weighted.mean(prep_used, raked_weight),
+      willing_nonusers = weighted.mean(willing[prep_used == 0 & !is.na(willing)],
+                                       raked_weight[prep_used == 0 & !is.na(willing)]),
+      n_eff = sum(raked_weight)^2 / sum(raked_weight^2),
+      .groups = "drop"
+    )
+}
 
 # ---- Estimator -----------------------------------------------------------------
 
@@ -288,6 +324,7 @@ resample <- function(data) {
 }
 
 set.seed(seed)
+ceiling_draws <- vector("list", n_boot)
 
 # Repeat the complete resampling process n_boot times. Each replicate produces
 # one estimate for every geography-period-measure cell. With 500 replicates,
@@ -300,7 +337,11 @@ draws <- map_dfr(
       message("Replicate ", bootstrap_draw, " of ", n_boot)
     }
 
-    estimate(resample(amis)) %>%
+    replicate <- resample(amis)
+    if (write_ceiling) {
+      ceiling_draws[[bootstrap_draw]] <<- ceiling_components(replicate) %>% mutate(draw = bootstrap_draw, .before = 1)
+    }
+    estimate(replicate) %>%
       mutate(draw = bootstrap_draw, .before = 1)
   }
 ) %>%
@@ -360,6 +401,10 @@ fallback_audit <- draws %>%
 write_csv(ordered_draws, gzfile(output_draws))
 write_csv(cells, output_cells)
 write_csv(fallback_audit, output_fallback_audit)
+if (write_ceiling) {
+  write_csv(bind_rows(ceiling_components(amis) %>% mutate(draw = 0L, .before = 1), bind_rows(ceiling_draws)),
+            output_ceiling)
+}
 
 maximum_centering_difference <- max(
   abs(cells$bootstrap_mean - clamp(cells$original_estimate))

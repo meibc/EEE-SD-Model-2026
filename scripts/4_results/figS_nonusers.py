@@ -99,17 +99,20 @@ def figure(proj: pd.DataFrame) -> plt.Figure:
     ax.plot(xn, yn, color=c, lw=2.2, marker="o", ms=4)
     for x, y, yr in zip(xn, yn, years):            # years along the non-user line
         if yr in (2018, 2024, 2030, 2036):
-            ax.text(x, y + 0.6, PERIOD_LABELS.get(yr, str(yr)), fontsize=style.FONT, color=style.MUTED,
-                    ha="center", va="bottom")
+            ax.text(x - 0.2, y + 0.5, PERIOD_LABELS.get(yr, str(yr)), fontsize=style.FONT,   # up-left, off the line
+                    color=style.MUTED, ha="right", va="bottom")
     ax.text(xn[-1] + 1.0, yn[-1], "Among PrEP non-users", fontsize=style.FONT, color=c, va="center", fontweight="bold")
     ax.text(xa[-1] + 1.0, ya[-1], "Among all men", fontsize=style.FONT, color=c, va="center")
     ax.text(xa[k] / 2, 1.0, "Observed", fontsize=style.FONT, color=style.MUTED, ha="center")
     ax.text((xa[k] + xa[-1]) / 2, 1.0, "Projected, no intervention", fontsize=style.FONT, color=style.MUTED,
             ha="center")
-    ax.set_xlim(0, 71)
-    ax.spines["bottom"].set_bounds(0, 60)
-    ax.set_xticks(range(0, 61, 10))
-    ax.set_ylim(0, None)
+    xmax = 10 * int(np.ceil(max(xa + xn) / 10))                  # axis follows the data (projected PrEP grew)
+    ymax = 5 * int(np.ceil((max(ya + yn) + 1.5) / 5))
+    ax.set_xlim(0, xmax + 0.3 * xmax)                              # room for the line labels on the right
+    ax.spines["bottom"].set_bounds(0, xmax)
+    ax.set_xticks(range(0, xmax + 1, 10))
+    ax.set_ylim(0, ymax)
+    ax.set_yticks(range(0, ymax + 1, 5))
     ax.set_xlabel("PrEP use (%)")
     ax.set_ylabel("Anticipated healthcare stigma (%)")
     ax.grid(axis="x", visible=False)

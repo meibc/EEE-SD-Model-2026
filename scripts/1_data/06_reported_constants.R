@@ -30,10 +30,7 @@ output_path <- "results/02_inputs/reported_constants.csv"
 write_config <- "--write-config" %in% commandArgs(trailingOnly = TRUE)
 years <- c(2018, 2020, 2022, 2024)
 
-logit <- function(p) {
-  p <- pmin(pmax(p, 0.01), 0.99)                   # clipping used by the model (models/dynamic/estimation/transforms.py)
-  log(p / (1 - p))
-}
+logit <- function(p) qlogis(pmin(pmax(p, 0.01), 0.99))   # clipping used by the model (LOGIT_EPS, core/transforms.py)
 
 states <- read_csv(primary_states_path, show_col_types = FALSE)$state
 trends <- read_excel(workbook, sheet = "trends") %>%

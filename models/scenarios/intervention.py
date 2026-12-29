@@ -76,8 +76,10 @@ def build_measure_interventions(unit, dynamic_years, v_names, codes, duration_st
     interventions = []
     for code in codes:
         spec = INTERVENTION_CODEBOOK.get(code)
-        if spec is None or spec["var"] not in v_names:
-            continue
+        if spec is None:
+            raise ValueError(f"Unknown intervention code: {code!r} (config/interventions.py)")
+        if spec["var"] not in v_names:
+            raise ValueError(f"Intervention {code!r} targets {spec['var']!r}, which is not a model measure")
         interventions.append(MeasureIntervention(var_idx=v_names.index(spec["var"]), start_t=start_t, end_t=end_t,
                                                delta=spec["delta"], effect=spec["effect"]))
     return interventions

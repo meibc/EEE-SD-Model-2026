@@ -28,12 +28,13 @@ SENSITIVITY = RESULTS / "05_sensitivity/specifications"                       # 
 FEEDBACK_PROFILE = RESULTS / "05_sensitivity/feedback_profile"                # scripts/3_model/06
 
 # Scenario runs (scripts/3_model/05, every two-year step 2026-2036) by PrEP -> AHS feedback value b. Main set in
-# the paper's order: Feedback (-0.075), No feedback (0, the reference), Feedback (+0.15, the median best-fitting value).
-FEEDBACK = {"neg075": PRIMARY_SCENARIOS / "primary_fb_neg075", "0": PRIMARY_SCENARIOS / "primary_fb_0",
-            "pos15": PRIMARY_SCENARIOS / "primary_fb_pos15"}
-FEEDBACK_VALUES = {"neg075": -0.075, "0": 0.0, "pos15": 0.15}
+# the paper's order: Feedback (-0.15), No feedback (0, the reference), Feedback (+0.075, the median best-fitting value).
+FEEDBACK = {"neg15": PRIMARY_SCENARIOS / "primary_fb_neg15", "0": PRIMARY_SCENARIOS / "primary_fb_0",
+            "pos075": PRIMARY_SCENARIOS / "primary_fb_pos075"}
+FEEDBACK_VALUES = {"neg15": -0.15, "0": 0.0, "pos075": 0.075}
 REFERENCE = FEEDBACK["0"]
 REFERENCE_BUNDLE = PRIMARY_FITS / "bundles/primary_fb_0.npz"
-# Sensitivity analyses: feedback +0.30 (near the upper end of the best-fitting range), and unadjusted AHS
-FEEDBACK_POS30 = PRIMARY_SCENARIOS / "primary_fb_pos30"
-UNADJUSTED_WORDING = SENSITIVITY / "scenarios/unadjusted_fb_pos45"
+# Sensitivity analyses: feedback +0.15 (the upper end of the best-fitting range), and unadjusted AHS
+FEEDBACK_UPPER = PRIMARY_SCENARIOS / "primary_fb_pos15"
+UNADJUSTED_WORDING = SENSITIVITY / "scenarios/unadjusted_fb_pos375"
+UNADJUSTED_NO_FEEDBACK = SENSITIVITY / "scenarios/unadjusted_fb_0"   # unadjusted inputs, otherwise the reference

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Supplement: observed PrEP-AHS co-evolution by state (Supplementary figure).
 
-Fig. S   Observed past-year PrEP use and anticipated healthcare stigma (AHS) by state over the four
+Fig. S   Observed current or past-year PrEP use and anticipated healthcare stigma (AHS) by state over the four
          periods (2017-18 to 2023-24; median across respondent-bootstrap draws), one panel per state, all
          panels on the same axes.
          These co-movements are what the PrEP -> AHS feedback profile (scripts/3_model/06) is fitted to.
@@ -56,7 +56,7 @@ def figure(paths: pd.DataFrame) -> plt.Figure:
         if i < len(states) - ncol:                         # x labels on the bottom panel of each column
             ax.set_xticklabels([])
         ax.tick_params(labelsize=style.FONT)
-    fig.text(0.53, 0.02, "Past-year PrEP use (%)", ha="center")
+    fig.text(0.53, 0.02, "PrEP use (%)", ha="center")
     fig.text(0.012, 0.5, "Anticipated healthcare stigma (%)", rotation=90, va="center")
     fig.legend(handles=[plt.Line2D([], [], marker="o", ls="", mfc="white", mec=style.INK, ms=4, label="2017–18"),
                         plt.Line2D([], [], marker="o", ls="", color="#9a9a9a", ms=3, label="2019–20, 2021–22"),

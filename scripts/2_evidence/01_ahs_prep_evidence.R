@@ -1,5 +1,5 @@
 # Individual-level, access-adjusted association between anticipated healthcare stigma (AHS) and
-# past-year PrEP use, by state. The prevalence ratio r links AHS to PrEP in the model through the mixture
+# current or past-year PrEP use, by state. The prevalence ratio r links AHS to PrEP in the model through the mixture
 # P = P0 (1 - A (1 - r)) (pipeline/dynamic_fit.py, pipeline/projection.py).
 #
 # For each state passing the median-55 precision screen (a superset of the primary and strict
