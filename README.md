@@ -111,17 +111,15 @@ Written to `results/paper/` (`main/`, `supplement/`, and `source_data/` with the
 
 | Output | Script |
 |---|---|
-| National trends in the eight measures, 2017-2024 | `scripts/4_results/fig2_trajectories.py` |
-| Change in the eight measures by state (supplement) | `scripts/4_results/fig2_trajectories.py` |
-| Observed and projected AHS under the three feedback settings | `scripts/4_results/fig3_projections.py` |
-| HIV infections averted by scenario and feedback setting | `scripts/4_results/fig3_projections.py` |
-| Infections averted per 100,000 MSM by state; components of state differences (supplement) | `scripts/4_results/table1_fig4_ahs_reduction.py` |
-| Analytical framework (supplement) | `scripts/4_results/fig1_framework.py` |
-| Trends by race and ethnicity and by age group (supplement) | `scripts/5_demographic/02_demographic_descriptives.py` |
-| Model pathways, specification table, model fit, HIV incidence model calibration (supplement) | `scripts/4_results/supplement.py` |
-| Infections averted by intervention size (supplement) | `scripts/4_results/figS_dose_response.py` |
-| AHS among all men and among PrEP non-users (supplement) | `scripts/4_results/figS_nonusers.py` |
-| Sensitivity analyses (supplement tables) | `scripts/4_results/tableS_sensitivity.py` |
+| Fig. 1 National trends in the eight measures, 2017-2024; Fig. S2 change by state | `scripts/4_results/fig1_trajectories.py` |
+| Fig. 2 Observed and projected AHS; Fig. 3 HIV infections averted by scenario and feedback setting | `scripts/4_results/fig2_fig3_projections.py` |
+| Table 1 Pooled effects; Fig. 4 infections averted per 100,000 MSM by state | `scripts/4_results/table1_fig4_ahs_reduction.py` |
+| Fig. S1 Analytical framework | `scripts/4_results/figS1_framework.py` |
+| Fig. S3 Trends by race and ethnicity and by age group | `scripts/5_demographic/02_demographic_descriptives.py` |
+| Fig. S4 Model pathways; Fig. S5 model fit (data for Table S6); data for Table S9 calibration; specification table | `scripts/4_results/supplement.py` |
+| Fig. S6 Infections averted by intervention size | `scripts/4_results/figS6_dose_response.py` |
+| Fig. S7 AHS among all men and among PrEP non-users | `scripts/4_results/figS7_nonusers.py` |
+| Tables S11 and S12 Sensitivity analyses | `scripts/4_results/tableS11_S12_sensitivity.py` |
 | Supplementary Data workbook | `scripts/4_results/supplementary_data.py` |
 | Every number in the text | `scripts/4_results/paper_numbers.py` |
 

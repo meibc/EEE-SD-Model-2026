@@ -12,20 +12,16 @@ Fig. 2   Anticipated healthcare stigma (AHS), the primary states combined (state
 Fig. 3   HIV infections averted 2025-2036, summed over the primary states within each draw, by feedback value,
          for halving AHS, stigma-resilient services (half the PrEP gap for men with AHS closed, AHS unchanged)
          and holding AHS at or below its 2024 level; median and 95% interval across draws.
-Fig. S   Change in annual HIV incidence over 2024-2036, pooled over the primary states, relative to the paired
-         baseline, for the three scenarios at each feedback value (the time course behind Fig. 3).
 
-Outputs: results/paper/main/fig2_ahs_projections.{png,pdf} and fig3_hiv_infections_averted.{png,pdf};
-results/paper/supplement/figS_incidence_trajectories.{png,pdf}; in results/paper/source_data/, fig3_ahs_observed.csv,
-fig3_ahs_trajectories.csv, fig3_averted.csv, fig3_strategy_difference.csv (halving AHS minus services, paired
-within draws) and fig3_incidence_trajectories.csv.
+Outputs: results/paper/main/fig2_ahs_projections.{png,pdf} and fig3_hiv_infections_averted.{png,pdf}; in
+results/paper/source_data/, fig2_ahs_observed.csv, fig2_ahs_trajectories.csv, fig3_averted.csv and
+fig3_strategy_difference.csv (halving AHS minus services, paired within draws).
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 import sys
-import textwrap
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -37,7 +33,7 @@ from reporting import sources, style  # noqa: E402
 from data.state_inputs import StateInputs  # noqa: E402
 from reporting.summaries import END_YEAR, averted_by_draw, interval, primary_states  # noqa: E402
 
-MAIN, SUPPLEMENT, DATA = sources.MAIN, sources.SUPPLEMENT, sources.SOURCE_DATA
+MAIN, DATA = sources.MAIN, sources.SOURCE_DATA
 START_YEAR = 2024
 FIRST_YEAR = 2018
 PERIOD_LABELS = {2018: "2017–18", 2020: "2019–20", 2022: "2021–22", 2024: "2023–24"}
@@ -95,19 +91,6 @@ def ahs_trajectories(runs: dict[str, Path]) -> pd.DataFrame:
         arms = {"no_intervention": "baseline", "ahs_halved": "scenario_value"}
         out[feedback] = pd.concat({arm: _summarize(per_draw[col], ["year"]) for arm, col in arms.items()},
                                   names=["arm"])
-    return pd.concat(out, names=["feedback"])
-
-
-def incidence_trajectories(runs: dict[str, Path]) -> pd.DataFrame:
-    """Change (percent) in annual incidence summed over the primary states, per draw relative to the paired
-    baseline, by feedback value, scenario and year."""
-    states = primary_states()
-    out = {}
-    for feedback, path in runs.items():
-        e = pd.read_csv(path / "scenario_endpoint_epi_draws.csv.gz")
-        e = e[e["unit_id"].isin(states) & e["variable"].eq("incidence") & e["scenario"].isin(SCENARIOS)]
-        t = e.groupby(["scenario", "year", "draw"])[["baseline", "scenario_value"]].sum()
-        out[feedback] = _summarize(100 * (t["scenario_value"] / t["baseline"] - 1), ["scenario", "year"])
     return pd.concat(out, names=["feedback"])
 
 
@@ -217,45 +200,18 @@ def averted_figure(averted_: pd.DataFrame) -> plt.Figure:
     return fig
 
 
-def incidence_figure(incidence: pd.DataFrame) -> plt.Figure:
-    """Supplement: change in annual incidence over time, one panel per scenario, each feedback value."""
-    style.apply()
-    order = list(incidence.index.get_level_values("feedback").unique())
-    fig, axes = plt.subplots(1, len(SCENARIOS), figsize=(style.WIDTH, 2.8), sharey=True)
-    fig.subplots_adjust(left=0.1, right=0.98, top=0.82, bottom=0.3, wspace=0.12)
-    lo, hi = min(incidence["low"].min(), 0), max(incidence["high"].max(), 0)
-    for ax, (code, label) in zip(axes, SCENARIOS.items()):
-        ax.axhline(0, color=style.MUTED, lw=0.8)
-        for feedback in order:
-            d, c = incidence.loc[(feedback, code)], style.COLORS[feedback]
-            x = [START_YEAR] + list(d.index)
-            ax.fill_between(x, [0] + list(d["low"]), [0] + list(d["high"]), color=c, alpha=0.09, lw=0)
-            ax.plot(x, [0] + list(d["median"]), color=c, lw=1.8, marker=style.MARKERS[feedback], ms=4,
-                    markevery=[len(x) - 1])            # marker at 2036 only
-        ax.set_title(textwrap.fill(label, 30), loc="left", fontsize=style.FONT)   # long names wrap, never overlap
-        ax.set_ylim(lo * 1.05, hi * 1.05 + 0.5)
-        ax.set_xticks(range(START_YEAR, 2037, 4))
-    axes[0].set_ylabel("Change in annual\nHIV incidence (%)")
-    handles = [plt.Line2D([], [], color=style.COLORS[f], marker=style.MARKERS[f], lw=1.8, ms=4) for f in order]
-    fig.legend(handles, [style.LABELS[f] for f in order], title=style.FEEDBACK_TITLE,
-               title_fontsize=style.FONT, loc="lower center", ncol=3, fontsize=style.FONT, bbox_to_anchor=(0.5, 0.0))
-    return fig
-
-
 def main() -> None:
     DATA.mkdir(parents=True, exist_ok=True)
     obs, obs_unadjusted = observed_ahs(), observed_ahs(sources.INPUT_DRAWS_UNADJUSTED)
-    pd.concat({"adjusted": obs, "unadjusted": obs_unadjusted}, names=["ahs"]).to_csv(DATA / "fig3_ahs_observed.csv")
-    ahs, incidence = ahs_trajectories(sources.FEEDBACK), incidence_trajectories(sources.FEEDBACK)
-    ahs.to_csv(DATA / "fig3_ahs_trajectories.csv")
-    incidence.to_csv(DATA / "fig3_incidence_trajectories.csv")
+    pd.concat({"adjusted": obs, "unadjusted": obs_unadjusted}, names=["ahs"]).to_csv(DATA / "fig2_ahs_observed.csv")
+    ahs = ahs_trajectories(sources.FEEDBACK)
+    ahs.to_csv(DATA / "fig2_ahs_trajectories.csv")
     draws = averted_draws(AVERTED_RUNS)
     avert = averted(draws)
     avert.to_csv(DATA / "fig3_averted.csv")
     strategy_difference(draws).to_csv(DATA / "fig3_strategy_difference.csv")
     style.save(ahs_figure(ahs, obs, obs_unadjusted), MAIN / "fig2_ahs_projections")
     style.save(averted_figure(avert), MAIN / "fig3_hiv_infections_averted")
-    style.save(incidence_figure(incidence), SUPPLEMENT / "figS_incidence_trajectories")
     print(avert["median"].unstack("feedback").round(0).to_string())
 
 

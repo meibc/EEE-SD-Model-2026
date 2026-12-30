@@ -11,21 +11,14 @@ Table 1  Pooled over the primary states: infections averted 2025-2036 (number an
 Fig. 4   Where halving AHS helps most, and why: HIV infections averted per 100,000 MSM per year, 2025-2036, against
          the reduction in AHS by 2036 (percentage points), by state, one panel per feedback value (each with its own
          axis ranges), shaded by baseline HIV infections per 100,000 MSM per year; every state labelled.
-Fig. S   (figS_state_effects) HIV infections averted per 100,000 MSM per year by state, each feedback value, median
-         and middle 50% of draws, states ordered by the reference.
-Fig. S   Breakdown of figS_state_effects by state (2025-2036): (A) infections averted per 100,000 MSM per year;
-         (B) baseline infections per 100,000 MSM per year; (C) AHS percentage points removed by halving
-         (2036); (D) PrEP gain (percentage points, 2036) per AHS point removed. Per draw,
-         A = B x C x D x infections averted per PrEP point, the last nearly constant across states. A and C
-         by feedback value; B and D for the reference (no feedback). Median and middle 50% of draws.
-Table S  By state and feedback value, halving AHS: change in 2036 incidence (%) and infections averted
+Table S  (Supplementary Data, not a numbered supplement table) By state and feedback value, halving AHS: change in 2036 incidence (%) and infections averted
          2025-2036 (number, percent of baseline, per 100,000 MSM per year), median and 95% interval; observed
          2023-24 AHS and projected 2036 AHS without intervention (median, 95% interval), and the share of draws
          whose projected 2036 AHS exceeds 30% and 50% (above any level observed in a state). Rate denominators:
          fixed state MSM population (inputs/msm_state_population.csv) x 12 years.
 
 Outputs: results/paper/main/: table1_effects.csv, fig4_state_effects.{png,pdf}. results/paper/supplement/:
-figS_state_effects.{png,pdf}, figS_state_breakdown.{png,pdf}, tableS_state_effects.csv. results/paper/source_data/:
+tableS_state_effects.csv. results/paper/source_data/:
 fig4_state_breakdown.csv (all measures and factors, median, interquartile range and 95% interval);
 fig4_variance_shares.csv (share of the across-state variance in log rate attributable to each factor);
 projected_ahs_by_state.csv; ahs_prep_association.csv.
@@ -54,11 +47,6 @@ SCENARIOS = {
 }
 FEEDBACK = sources.FEEDBACK
 REFERENCE = "0"
-
-
-def offsets(n: int, step: float = 0.25) -> np.ndarray:
-    """Offsets for n feedback values around each state's position (first value first)."""
-    return step * (np.arange(n) - (n - 1) / 2)
 
 
 def table1() -> pd.DataFrame:
@@ -190,33 +178,6 @@ def state_effects_figure(table: pd.DataFrame) -> plt.Figure:
     return fig
 
 
-def state_rates_figure(table: pd.DataFrame) -> plt.Figure:
-    """Supplement: HIV infections averted per 100,000 MSM per year by state (states
-    along x, most first), each feedback value, median and middle 50% of draws."""
-    style.apply()
-    q = {p: table.loc[p].unstack("measure") for p in FEEDBACK}
-    fig, a = plt.subplots(figsize=(style.WIDTH, 2.9))
-    order = list(q[REFERENCE]["median"]["rate"].sort_values(ascending=False).index)
-    x = np.arange(len(order))
-    for p, dx in zip(FEEDBACK, offsets(len(FEEDBACK))):
-        d = {k: q[p][k]["rate"].loc[order] for k in ("median", "p25", "p75")}
-        a.vlines(x + dx, d["p25"], d["p75"], color=style.COLORS[p], lw=2.0, alpha=0.5)
-        a.scatter(x + dx, d["median"], marker=style.MARKERS[p], s=16, color=style.COLORS[p], edgecolor="white",
-                  lw=0.5, zorder=3)
-    a.set_xticks(x)
-    a.set_xticklabels(order)
-    a.set_xlim(-0.6, len(order) - 0.4)
-    a.set_ylim(0, None)
-    a.grid(axis="x", visible=False)
-    a.tick_params(axis="x", length=0)
-    a.set_ylabel(RATE_LABEL)
-    handles = [plt.Line2D([], [], color=style.COLORS[p], marker=style.MARKERS[p], ls="", ms=5) for p in FEEDBACK]
-    handles += [plt.Line2D([], [], color=style.MUTED, lw=2.0, alpha=0.5)]
-    a.legend(handles, [style.LABELS[p] for p in FEEDBACK] + ["Middle 50% of draws"], loc="upper right",
-             title=style.FEEDBACK_TITLE, title_fontsize=style.FONT, alignment="left")
-    return fig
-
-
 SHARED_LABELS: dict[str, dict[str, str]] = {"0": {"MO": "WA"}}   # Fig. 4: states on the same spot share one label
 
 
@@ -268,40 +229,6 @@ def label_all(ax, xs, ys, names, fontsize: float = style.FONT, marker_pts: float
                     arrowprops=dict(arrowstyle="-", color=style.MUTED, lw=0.5, shrinkA=0, shrinkB=3) if far else None)
 
 
-def breakdown_figure(table: pd.DataFrame) -> plt.Figure:
-    style.apply()
-    q = {p: table.loc[p].unstack("measure") for p in FEEDBACK}
-    order = list(q[REFERENCE]["median"]["rate"].sort_values(ascending=False).index)
-    y = np.arange(len(order))
-    fig, axes = plt.subplots(1, 4, figsize=(style.WIDTH, 6.0), sharey=True,
-                             gridspec_kw={"width_ratios": [1.5, 0.9, 1.2, 0.9], "wspace": 0.22})
-    panels = [("rate", "a  Infections averted\nper 100,000 MSM\nper year", True),
-              ("burden", "b  Baseline\ninfections per\n100,000 MSM/year", False),
-              ("gap", "c  Stigma points\nremoved by halving", True),
-              ("prep_per_point", "d  PrEP gain per\nstigma point\nremoved", False)]
-    for ax, (col, title, both) in zip(axes, panels):
-        runs = zip(FEEDBACK, offsets(len(FEEDBACK))) if both else ((REFERENCE, 0.0),)
-        for feedback, dy in runs:
-            d = {k: q[feedback][k][col].loc[order] for k in ("median", "p25", "p75")}
-            color = style.COLORS[feedback]
-            ax.hlines(y + dy, d["p25"], d["p75"], color=color, lw=2.2, alpha=0.5)
-            ax.scatter(d["median"], y + dy, marker=style.MARKERS[feedback], s=16, color=color, edgecolor="white",
-                       lw=0.5, zorder=3)
-        ax.set_title(title, loc="left", fontsize=style.FONT)        # same weight in every panel
-        ax.set_xlim(0, None)
-        ax.grid(axis="y", visible=False)
-        ax.tick_params(labelsize=style.FONT)
-    axes[0].set_yticks(y)
-    axes[0].set_yticklabels(order)
-    axes[0].invert_yaxis()
-    handles = [plt.Line2D([], [], color=style.COLORS[p], marker=style.MARKERS[p], ls="", ms=5) for p in FEEDBACK]
-    handles += [plt.Line2D([], [], color=style.MUTED, lw=2.2, alpha=0.5)]
-    fig.legend(handles, [style.LABELS[p] for p in FEEDBACK] + ["Middle 50% of draws"],
-               title=f"{style.FEEDBACK_TITLE} (b, d: no feedback only)", title_fontsize=style.FONT,
-               loc="lower center", ncol=4, fontsize=style.FONT, bbox_to_anchor=(0.5, -0.04))
-    return fig
-
-
 def main() -> None:
     for d in (MAIN, SUPPLEMENT, DATA):
         d.mkdir(parents=True, exist_ok=True)
@@ -313,8 +240,6 @@ def main() -> None:
     shares = variance_shares(table)
     shares.to_csv(DATA / "fig4_variance_shares.csv", index_label="factor")
     style.save(state_effects_figure(table), MAIN / "fig4_state_effects")
-    style.save(state_rates_figure(table), SUPPLEMENT / "figS_state_effects")
-    style.save(breakdown_figure(table), SUPPLEMENT / "figS_state_breakdown")
     projected = projected_ahs()
     projected.to_csv(DATA / "projected_ahs_by_state.csv")
     supplement_table(table, projected).to_csv(SUPPLEMENT / "tableS_state_effects.csv", index=False)

@@ -5,7 +5,7 @@ Sheets: README; state results of halving AHS by feedback value (from tableS_stat
 precision screen for all states with AMIS data (cited in Supplementary Methods S1.7); and
 the paired sensitivity results at full precision (tableS12_sensitivity_paired.csv); plus the data sheets listed in README.
 Table references point to Supplementary Methods sections, not table numbers, so renumbering does not break them. Run after
-table1_fig4_ahs_reduction.py and tableS_sensitivity.py. Aggregates only; no respondent-level AMIS data.
+table1_fig4_ahs_reduction.py and tableS11_S12_sensitivity.py. Aggregates only; no respondent-level AMIS data.
 
 Output: results/paper/supplement/Supplementary_Data.xlsx
 """

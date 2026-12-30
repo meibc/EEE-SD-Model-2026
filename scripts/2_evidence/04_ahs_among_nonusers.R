@@ -2,7 +2,7 @@
 #
 # As PrEP use rises, a lower PrEP prevalence among men with AHS (prevalence ratio r < 1; scripts/2_evidence/01)
 # makes them a growing share of the men still not using PrEP. This script measures that composition in each AMIS
-# cycle, the observed counterpart of the projection (scripts/4_results/figS_nonusers.py):
+# cycle, the observed counterpart of the projection (scripts/4_results/figS7_nonusers.py):
 #   share among non-users  Pr(AHS | no PrEP)
 #   ratio                  Pr(AHS | no PrEP) / Pr(AHS), how overrepresented men with AHS are among non-users
 # AHS as measured: the items were reworded in 2022 (scripts/2_evidence/02), which shifts its level from 2022 on;

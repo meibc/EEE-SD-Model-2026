@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Supplement: model specification table, dynamic-model fit and HIV incidence model calibration.
+"""Supplement: model specification table, pathway structure (Fig. S4), dynamic-model fit (Fig. S5) and HIV incidence
+model calibration (Table S9).
 
 Table S  Model specification, as fitted (pipeline/dynamic_fit.py specification and model_structure): centred-logit
          references, state anchoring, drift and persistence regularization, the estimated pathways and their
          regularization, the PrEP mixture (prevalence ratio, ceilings, feedback values), optimization and
          geographic shrinkage settings (config/, results/02_inputs/).
-Fig. S   Pathway structure: the pathways estimated in the transition matrix by sign constraint and regularization tier,
+Fig. S4  Pathway structure: the pathways estimated in the transition matrix by sign constraint and regularization tier,
          persistence and drift, with AHS -> PrEP (the mixture, prevalence ratio r) and PrEP -> AHS (the held
          feedback b) highlighted. A draft for the author's figure.
-Fig. S   Dynamic-model fit (reference, no feedback): observed state-period values (2020, 2022, 2024) against
+Fig. S5  Dynamic-model fit (reference, no feedback): observed state-period values (2020, 2022, 2024) against
          one-step-ahead fitted values, eight measures, primary states. Each draw's fitted system (transition
          matrix, drift, state anchor; PrEP as P0 / ceiling, population PrEP rebuilt through the mixture) is
          applied to that draw's previous-period values; medians and 95% intervals across the 500
@@ -16,12 +17,12 @@ Fig. S   Dynamic-model fit (reference, no feedback): observed state-period value
          absolute error next to the median sampling SD of the observed values (bootstrap), and the share of
          observed values whose per-draw residual (observed minus fitted, same draw, so it includes the
          observation's own sampling error) has a 95% interval containing zero.
-Fig. S   HIV incidence model calibration: observed CDC period means (new diagnoses, estimated incidence) against
-         posterior period means with 90% intervals, primary states (scripts/3_model/02).
+Table S9 HIV incidence model calibration, primary states (scripts/3_model/02): by outcome (new diagnoses, estimated
+         incidence) and period, the number of states, 90% interval coverage and median absolute error.
 
-Outputs (results/paper/supplement/): tableS_model_specification.csv; figS_pathways, figS_dynamic_fit and
-figS_epi_calibration (.png, .pdf); their data in results/paper/source_data/ (figS_dynamic_fit.csv,
-figS_epi_calibration.csv).
+Outputs (results/paper/supplement/): tableS_model_specification.csv; figS4_pathways and figS5_dynamic_fit (.png,
+.pdf). In results/paper/source_data/: figS5_dynamic_fit.csv (also the source of Table S6) and
+tableS9_epi_calibration.csv.
 """
 
 from __future__ import annotations
@@ -305,53 +306,25 @@ def dynamic_fit_figure(fit: pd.DataFrame) -> plt.Figure:
     return fig
 
 
-def epi_calibration() -> tuple[pd.DataFrame, pd.DataFrame]:
+def epi_calibration() -> pd.DataFrame:
     d = pd.read_csv(EPI_FIT)
     d = d[d["state"].isin(primary_states()) & d["observed"].notna()]
     summary = d.groupby(["outcome", "period"]).agg(
         states=("state", "size"), coverage_90=("covered_90pct", "mean"),
         median_abs_error_pct=("relative_error_median", lambda x: 100 * x.abs().median())).reset_index()
-    return d, summary
-
-
-def epi_figure(d: pd.DataFrame, summary: pd.DataFrame) -> plt.Figure:
-    style.apply()
-    colors = {"2017-2019": style.ORANGE, "2021-2022": style.ACCENT, "2023-2024": style.BLUE}
-    titles = {"incidence": "Estimated HIV incidence", "diagnoses": "HIV diagnoses"}
-    fig, axes = plt.subplots(1, 2, figsize=(style.WIDTH, 3.4))
-    for ax, outcome in zip(axes, titles):
-        e = d[d["outcome"].eq(outcome)]
-        for period, color in colors.items():
-            p = e[e["period"].eq(period)]
-            if p.empty:
-                continue
-            ax.errorbar(p["observed"], p["posterior_median"],
-                        yerr=[p["posterior_median"] - p["posterior_p05"], p["posterior_p95"] - p["posterior_median"]],
-                        fmt="o", ms=3, color=color, elinewidth=0.5, label=period.replace("-", "–"))
-        lo, hi = e[["observed", "posterior_p05"]].min().min() * 0.8, e[["observed", "posterior_p95"]].max().max() * 1.2
-        ax.plot([lo, hi], [lo, hi], color=style.MUTED, lw=0.8, ls="--", zorder=0)
-        ax.set_xscale("log")
-        ax.set_yscale("log")
-        ax.set_title(titles[outcome], loc="left", fontsize=style.FONT)   # coverage is in the calibration table
-        ax.set_xlabel("Observed (CDC), period mean per year")
-    handles, labels = axes[1].get_legend_handles_labels()                # diagnoses panel has all three periods
-    fig.legend(handles, labels, loc="lower center", ncol=3, fontsize=style.FONT, bbox_to_anchor=(0.5, -0.06))
-    axes[0].set_ylabel("Model posterior (median, 90% interval)")
-    fig.tight_layout()
-    return fig
+    return summary
 
 
 def main() -> None:
     for d in (SUPPLEMENT, DATA):
         d.mkdir(parents=True, exist_ok=True)
     specification_table().to_csv(SUPPLEMENT / "tableS_model_specification.csv", index=False)
-    style.save(pathway_figure(), SUPPLEMENT / "figS_pathways")
+    style.save(pathway_figure(), SUPPLEMENT / "figS4_pathways")
     fit = dynamic_fit()
-    fit.to_csv(DATA / "figS_dynamic_fit.csv", index=False)
-    style.save(dynamic_fit_figure(fit), SUPPLEMENT / "figS_dynamic_fit")
-    epi, summary = epi_calibration()
-    summary.to_csv(DATA / "figS_epi_calibration.csv", index=False)
-    style.save(epi_figure(epi, summary), SUPPLEMENT / "figS_epi_calibration")
+    fit.to_csv(DATA / "figS5_dynamic_fit.csv", index=False)
+    style.save(dynamic_fit_figure(fit), SUPPLEMENT / "figS5_dynamic_fit")
+    summary = epi_calibration()
+    summary.to_csv(DATA / "tableS9_epi_calibration.csv", index=False)
     fit["abs_error_pp"] = 100 * (fit["observed"] - fit["fitted_median"]).abs()
     print(fit.groupby("measure")[["abs_error_pp", "covered"]].mean().round(2))
     print(summary.round(3).to_string(index=False))

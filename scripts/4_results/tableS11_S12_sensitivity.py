@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Results, section 4: sensitivity of the effect of halving anticipated healthcare stigma (AHS).
+"""Results, section 4: sensitivity of the effect of halving anticipated healthcare stigma (AHS) (Tables S11, S12).
 
 One row per analysis, pooled over the primary states: infections averted 2025-2036 and the change in 2036
 incidence (median and 95% interval), with the assumption changed, why it was tested and how to read it.
@@ -11,10 +11,10 @@ reference, AHS not adjusted for the 2022 item change (unadjusted inputs only), t
 wider prior on the risk-behavior elasticity alpha and full protection from reported PrEP use (effectiveness 1
 instead of 0.75) in the HIV incidence model.
 
-Also the paired sensitivity table (tableS12_sensitivity_paired.csv): for every specification, infections averted
+Also the paired sensitivity table (Table S12, tableS12_sensitivity_paired.csv): for every specification, infections averted
 by halving AHS and by stigma-resilient services and their paired difference within each draw.
 
-Outputs: results/paper/supplement/tableS_sensitivity.csv, tableS12_sensitivity_paired.csv
+Outputs: results/paper/supplement/tableS11_sensitivity.csv, tableS12_sensitivity_paired.csv
 """
 
 from __future__ import annotations
@@ -119,7 +119,7 @@ def main() -> None:
                      "incidence_pct_low": e["incidence_pct_low"], "incidence_pct_high": e["incidence_pct_high"],
                      "interpretation": reading})
     table = pd.DataFrame(rows)
-    table.to_csv(SUPPLEMENT / "tableS_sensitivity.csv", index=False)
+    table.to_csv(SUPPLEMENT / "tableS11_sensitivity.csv", index=False)
     print(table[["analysis", "averted", "averted_low", "averted_high", "averted_pct", "incidence_pct",
                  "incidence_pct_low", "incidence_pct_high"]].round(1).to_string(index=False))
     paired = paired_table()

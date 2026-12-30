@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Results, section 1: observed stigma and prevention trajectories (Fig. 1).
+"""Results, section 1: observed stigma and prevention trajectories (Fig. 1, Fig. S2).
 
 Fig. 1   National trends in the eight modeled measures by AMIS cycle, 2017-2024 (national weights,
          scripts/1_data/07; survey-weighted 95% intervals; scripts/2_evidence/02), one panel per measure, grouped
@@ -7,16 +7,16 @@ Fig. 1   National trends in the eight modeled measures by AMIS cycle, 2017-2024 
          levels and changes are comparable across measures. The AHS panel shows
          AHS as measured and adjusted for the 2022 item change (the model's input), with experienced healthcare
          stigma, whose items did not change; the shading marks the reworded cycles. The changes 2017 to 2024 are
-         in paper_numbers (source_data/fig2_national.csv).
-Fig. S   Change 2017-18 to 2023-24 in the eight measures (AHS wording-adjusted, as in the model) by primary
+         in paper_numbers (source_data/fig1_national.csv).
+Fig. S2  Change 2017-18 to 2023-24 in the eight measures (AHS wording-adjusted, as in the model) by primary
          state: state x measure heatmap, cells colored when the 95% interval of the change across
          respondent-bootstrap draws excludes zero and grey otherwise (legend entry under the colour bar); bottom row the
          median across states. HIV testing is a normalized frequency (tests in 2 years, capped at 4, / 4), so its
          change is in points of a 0-100 scale, not a prevalence.
 
-Outputs: results/paper/main/fig1_trajectories.{png,pdf}, results/paper/supplement/figS_state_changes.{png,pdf};
-in results/paper/source_data/, fig2_national.csv (the plotted national series), fig2_state_changes.csv (level in
-2018 and 2024 and the change with its 95% interval, by measure and state) and fig2_summary.csv (across-state median
+Outputs: results/paper/main/fig1_trajectories.{png,pdf}, results/paper/supplement/figS2_state_changes.{png,pdf};
+in results/paper/source_data/, fig1_national.csv (the plotted national series), figS2_state_changes.csv (level in
+2018 and 2024 and the change with its 95% interval, by measure and state) and fig1_summary.csv (across-state median
 and the number of states with an increase, a decrease or no clear change, by measure).
 """
 
@@ -106,7 +106,7 @@ def national_figure(d: pd.DataFrame) -> plt.Figure:
 
 
 # =============================================================================
-# Fig. S: state changes
+# Fig. S2: state changes
 # =============================================================================
 
 def state_changes() -> pd.DataFrame:
@@ -187,13 +187,13 @@ def supplement_figure(changes: pd.DataFrame) -> plt.Figure:
 def main() -> None:
     DATA.mkdir(parents=True, exist_ok=True)
     d = national()
-    d.to_csv(DATA / "fig2_national.csv")
+    d.to_csv(DATA / "fig1_national.csv")
     style.save(national_figure(d), MAIN / "fig1_trajectories")
     changes = state_changes()
-    changes.to_csv(DATA / "fig2_state_changes.csv", index=False)
+    changes.to_csv(DATA / "figS2_state_changes.csv", index=False)
     summary = summarize(changes)
-    summary.to_csv(DATA / "fig2_summary.csv")
-    style.save(supplement_figure(changes), SUPP / "figS_state_changes")
+    summary.to_csv(DATA / "fig1_summary.csv")
+    style.save(supplement_figure(changes), SUPP / "figS2_state_changes")
     cols = [c for c in d.columns if not c.endswith(("_low", "_high"))]
     print(d.loc[[2017, 2024], cols].round(1).to_string())
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Supplement: dose-response of the two AHS strategies (the comparison in Fig. 3 across intervention sizes).
 
-Fig. S   Infections averted 2025-2036, summed over the primary states within each draw, against intervention
+Fig. S6  Infections averted 2025-2036, summed over the primary states within each draw, against intervention
          size (10-100%), for reducing anticipated healthcare stigma (AHS) by that share of its 2024 level and for
          stigma-resilient services closing that share of the PrEP gap for men with AHS (1 - r), AHS unchanged;
          one panel per PrEP -> AHS feedback value; median and 95% interval across draws. Both strategies scale the
@@ -16,8 +16,8 @@ Fig. S   Infections averted 2025-2036, summed over the primary states within eac
 
 Inputs: results/04_scenarios/dose_response/<primary_fb_*>/ (scripts/3_model/05 with
 config.interventions.DOSE_SCENARIOS).
-Outputs: results/paper/supplement/figS_dose_response.{png,pdf}; in results/paper/source_data/,
-figS_dose_response.csv (averted by feedback, strategy and size) and figS_dose_equivalence.csv.
+Outputs: results/paper/supplement/figS6_dose_response.{png,pdf}; in results/paper/source_data/,
+figS6_dose_response.csv (averted by feedback, strategy and size) and figS6_dose_equivalence.csv.
 """
 
 from __future__ import annotations
@@ -123,9 +123,9 @@ def main() -> None:
     d = averted_draws()
     s, eq = summary(d), equivalence(d)
     sources.SOURCE_DATA.mkdir(parents=True, exist_ok=True)
-    s.round(1).to_csv(sources.SOURCE_DATA / "figS_dose_response.csv")
-    eq.round(3).to_csv(sources.SOURCE_DATA / "figS_dose_equivalence.csv")
-    style.save(figure(s, eq), sources.SUPPLEMENT / "figS_dose_response")
+    s.round(1).to_csv(sources.SOURCE_DATA / "figS6_dose_response.csv")
+    eq.round(3).to_csv(sources.SOURCE_DATA / "figS6_dose_equivalence.csv")
+    style.save(figure(s, eq), sources.SUPPLEMENT / "figS6_dose_response")
     print(s.loc[(slice(None), slice(None), [50, 100]), ["median", "low", "high"]].round(0).to_string())
     print(eq.round(2).to_string())
 

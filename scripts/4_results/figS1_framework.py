@@ -10,9 +10,9 @@ use, HIV testing and condomless sex from (2) drive a transmission model calibrat
 infections and diagnoses; (4) intervention scenarios 2025-2036, each against no intervention, at three feedback
 values. Colour shows what a box represents: data sources (sand), models (shaded containers: prevention-system
 model blue, HIV incidence model purple), measures and outcomes (white boxes inside their model), interventions
-(green). The full pathway structure is in the supplement (figS_pathways, scripts/4_results/supplement.py).
+(green). The full pathway structure is in the supplement (Fig. S4, figS4_pathways, scripts/4_results/supplement.py).
 
-Outputs: results/paper/supplement/figS_framework.{png,pdf}.
+Outputs: results/paper/supplement/figS1_framework.{png,pdf} (Fig. S1).
 """
 
 from __future__ import annotations
@@ -135,7 +135,7 @@ def figure() -> plt.Figure:
 
 
 def main() -> None:
-    style.save(figure(), sources.SUPPLEMENT / "figS_framework")
+    style.save(figure(), sources.SUPPLEMENT / "figS1_framework")
 
 
 if __name__ == "__main__":

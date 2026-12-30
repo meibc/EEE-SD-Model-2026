@@ -11,7 +11,7 @@ Descriptive companion to the state analysis; no group-specific dynamic models.
 - Change 2017 -> 2024 with bootstrap intervals.
 
 Outputs: CSVs in --output-dir (results/08_demographic/); the figure in
-results/paper/supplement/figS_group_trajectories.{png,pdf} (caption: lines are weighted estimates by AMIS wave, no
+results/paper/supplement/figS3_group_trajectories.{png,pdf} (Fig. S3; caption: lines are weighted estimates by AMIS wave, no
 2020 wave; bands are 95% intervals across the bootstrap replicates; AHS is as measured, shading marks the reworded
 items from AMIS 2022).
 """
@@ -125,7 +125,7 @@ def main() -> None:
     traj.to_csv(args.output_dir / "group_trajectories.csv", index=False)
     change.to_csv(args.output_dir / "group_change_2017_2024.csv", index=False)
     sources.SUPPLEMENT.mkdir(parents=True, exist_ok=True)
-    plot(traj, sources.SUPPLEMENT / "figS_group_trajectories")
+    plot(traj, sources.SUPPLEMENT / "figS3_group_trajectories")
 
     show = change[change.variable.isin(VARIABLES)].copy()
     show["change"] = show.apply(lambda r: f"{r.change_pp:+.1f} ({r.change_p025:+.1f} to {r.change_p975:+.1f})", axis=1)

@@ -175,7 +175,7 @@ fi
 
 if has results; then
   step "results"
-  for f in fig1_framework fig2_trajectories fig3_projections table1_fig4_ahs_reduction tableS_sensitivity figS_coevolution figS_nonusers figS_dose_response supplement supplementary_data; do
+  for f in fig1_trajectories fig2_fig3_projections table1_fig4_ahs_reduction figS1_framework supplement figS6_dose_response figS7_nonusers tableS11_S12_sensitivity supplementary_data; do
     $PY scripts/4_results/$f.py > "$LOG/results_$f.log" 2>&1
   done
 fi
